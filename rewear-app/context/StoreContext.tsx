@@ -1,17 +1,20 @@
-﻿import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+﻿import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ChatOverlay, { ChatThreadItem } from '../components/ChatOverlay';
-import api from '../services/api';
+import {
+  createProductInSupabase,
+  deleteProductFromSupabase,
+  fetchProductsFromSupabase,
+  updateProductInSupabase,
+} from '../services/supabase';
 import {
   DonationRequest,
   ExchangeRequest,
-  NewProductPayload,
   OrderItem,
   Product,
   ProductAvailability,
   TransactionType,
 } from '../types/rewear';
-import { getApiErrorMessage } from '../utils/errorHelper';
 
 export interface UserAccount {
   id: string;
@@ -165,10 +168,10 @@ const DEFAULT_CHATS: ChatThreadItem[] = [
     id: 'chat-default-1',
     seller: '@nadia.wardrobe',
     productId: 1,
-    productTitle: 'Fjallraven - Foldsack No. 1 Backpack',
-    productPrice: 165000,
+    productTitle: 'Jaket Denim Selvedge 90s',
+    productPrice: 135000,
     productTxType: 'Jual',
-    productImage: 'https://fakestoreapi.com/img/81fPKd-2AYL._AC_SL1500_.jpg',
+    productImage: DEFAULT_IMAGE,
     unread: true,
     messages: [
       {
@@ -200,7 +203,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [typingThreadId, setTypingThreadId] = useState<string | null>(null);
 
-  const [apiSampleProducts, setApiSampleProducts] = useState<Product[]>([]);
+  const [supabaseProducts, setSupabaseProducts] = useState<Product[]>([]);
   const [customProducts, setCustomProducts] = useState<Product[]>([]);
   const [deletedProductIds, setDeletedProductIds] = useState<number[]>([]);
   const [availabilityMap, setAvailabilityMap] = useState<Record<number, ProductAvailability>>({});
@@ -209,7 +212,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>([]);
   const [donationRequests, setDonationRequests] = useState<DonationRequest[]>([]);
 
-  const [categories, setCategories] = useState<string[]>([]);
+  const [categories, setCategories] = useState<string[]>([
+    'Semua',
+    "men's clothing",
+    "women's clothing",
+  ]);
   const [savedIds, setSavedIds] = useState<number[]>([1, 2]);
   const [orders, setOrders] = useState<OrderItem[]>(DEFAULT_ORDERS);
   const [loading, setLoading] = useState<boolean>(true);
@@ -315,25 +322,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [authReady, currentUser?.id]);
 
   const allProducts = useMemo(() => {
-    const customMap = new Map<number, Product>();
-    customProducts.forEach((item) => customMap.set(item.id, item));
+    const dbMap = new Map<number, Product>();
+    supabaseProducts.forEach((item) => dbMap.set(item.id, item));
 
-    const mergedCustom = customProducts
+    const mergedDb = supabaseProducts
       .filter((item) => !deletedProductIds.includes(item.id))
       .map((item) => ({
         ...item,
         availability: availabilityMap[item.id] || item.availability || 'available',
       }));
 
-    const mergedApi = apiSampleProducts
-      .filter((item) => !deletedProductIds.includes(item.id) && !customMap.has(item.id))
+    const mergedCustom = customProducts
+      .filter((item) => !deletedProductIds.includes(item.id) && !dbMap.has(item.id))
       .map((item) => ({
         ...item,
         availability: availabilityMap[item.id] || item.availability || 'available',
       }));
 
-    return [...mergedCustom, ...mergedApi];
-  }, [apiSampleProducts, customProducts, deletedProductIds, availabilityMap]);
+    return [...mergedDb, ...mergedCustom];
+  }, [supabaseProducts, customProducts, deletedProductIds, availabilityMap]);
 
   const products = useMemo(() => {
     return allProducts.filter(
@@ -344,7 +351,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [allProducts, activeCategory]);
 
   const persistCustomProducts = async (nextProducts: Product[]) => {
-    await AsyncStorage.setItem(CUSTOM_PRODUCTS_KEY, JSON.stringify(nextProducts));
+    try {
+      await AsyncStorage.setItem(CUSTOM_PRODUCTS_KEY, JSON.stringify(nextProducts));
+    } catch {}
   };
 
   const persistDeletedIds = async (nextDeleted: number[]) => {
@@ -475,7 +484,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setChatThreads(withBuyerMsg);
     persistChats(withBuyerMsg);
 
-    // Simulasi balasan otomatis lokal (belum terhubung ke server PHP/WebSocket)
     setTypingThreadId(threadId);
     setTimeout(() => {
       const lower = text.toLowerCase();
@@ -611,66 +619,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   };
 
-  const mapApiToRewear = (item: any, idx: number): Product => {
-    const txModes: TransactionType[] = ['Jual', 'Jual', 'Tukar', 'Donasi'];
-    const txType = txModes[idx % txModes.length];
-    const conditions = ['Seperti Baru', 'Sangat Baik', 'Terawat Baik'];
-    const sizes = ['S', 'M', 'L', 'XL', 'All Size'];
-    const locations = ['Banda Aceh', 'Jakarta Selatan', 'Bandung', 'Yogyakarta', 'Surabaya'];
-    const eras = ['90s Vintage', 'Daily Minimal', 'Archive Cut', 'Workwear', 'Casual Fit'];
-    const sellers = ['@nadia.wardrobe', '@raka.archive', '@tari.curated', '@dimas.thrift', '@sari.closet'];
-
-    return {
-      id: item.id,
-      title: item.title,
-      price: txType === 'Jual' ? Math.max(45000, Math.round(item.price * 1500)) : 0,
-      description: item.description,
-      category: item.category,
-      image: item.image,
-      rating: item.rating || { rate: 4.9, count: 24 },
-      txType,
-      condition: conditions[idx % conditions.length],
-      size: sizes[idx % sizes.length],
-      location: locations[idx % locations.length],
-      seller: sellers[idx % sellers.length],
-      era: eras[idx % eras.length],
-      isUserCreated: false,
-      availability: 'available',
-    };
-  };
-
   const fetchProducts = async (category?: string, signal?: AbortSignal) => {
     const targetCategory = category || 'Semua';
     setActiveCategory(targetCategory);
     setLoading(true);
     setError(null);
     try {
+      const items = await fetchProductsFromSupabase(targetCategory);
+      if (signal?.aborted) return;
+
+      setSupabaseProducts(items);
+
       if (targetCategory === 'Semua') {
-        const [menRes, womenRes, catRes] = await Promise.all([
-          api.get<any[]>(`/products/category/${encodeURIComponent("men's clothing")}`, { signal }),
-          api.get<any[]>(`/products/category/${encodeURIComponent("women's clothing")}`, { signal }),
-          categories.length === 0 ? api.get<string[]>('/products/categories', { signal }) : Promise.resolve(null),
-        ]);
-
-        const apparelItems = [...menRes.data, ...womenRes.data];
-        setApiSampleProducts(apparelItems.map(mapApiToRewear));
-
-        if (catRes) {
-          const clothingCategories = catRes.data.filter((c) => c.includes('clothing'));
-          setCategories(['Semua', ...clothingCategories]);
-        }
-      } else {
-        const prodRes = await api.get<any[]>(`/products/category/${encodeURIComponent(targetCategory)}`, { signal });
-        setApiSampleProducts(prodRes.data.map(mapApiToRewear));
+        const dynamicCats = Array.from(
+          new Set(["men's clothing", "women's clothing", ...items.map((i) => i.category)])
+        );
+        setCategories(['Semua', ...dynamicCats]);
       }
-    } catch (err) {
-      const msg = getApiErrorMessage(err);
-      if (msg) {
-        setError(msg);
-        showFlash(msg, 'error');
-      }
+    } catch (err: any) {
+      if (signal?.aborted) return;
+      const msg = err?.message || 'Gagal mengambil data produk dari Supabase.';
+      setError(msg);
+      showFlash(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
@@ -686,54 +658,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const createProduct: StoreContextType['createProduct'] = async (data) => {
     setSubmitting(true);
     try {
-      const chosenImage = data.image?.trim() || DEFAULT_IMAGE;
-      const safeApiImage = chosenImage.startsWith('data:') ? DEFAULT_IMAGE : chosenImage;
-
-      const apiPayload: NewProductPayload = {
+      const created = await createProductInSupabase({
         title: data.title,
-        price: data.txType === 'Jual' ? data.price : 0,
+        price: data.price,
         description: data.description,
         category: data.category,
-        image: safeApiImage,
-      };
-
-      // Kirim ke endpoint REST API contoh tanpa mengirim string base64 besar
-      try {
-        await api.post<{ id: number }>('/products', apiPayload);
-      } catch {
-        // Tetap lanjut simpan ke penyimpanan lokal jika server contoh sedang lambat/offline
-      }
-
-      const uniqueId = Date.now();
-      const created: Product = {
-        title: data.title,
-        price: data.txType === 'Jual' ? data.price : 0,
-        description: data.description,
-        category: data.category,
-        image: chosenImage,
-        id: uniqueId,
+        image: data.image?.trim() || DEFAULT_IMAGE,
         txType: data.txType,
         condition: data.condition,
         size: data.size,
         location: data.location,
         seller: currentUser?.username || '@ihsan.archive',
-        era: 'Kurasi Baru',
-        rating: { rate: 5.0, count: 1 },
-        isUserCreated: true,
-        availability: 'available',
-      };
+      });
 
-      const nextCustom = [created, ...customProducts];
-      await persistCustomProducts(nextCustom);
-      setCustomProducts(nextCustom);
-
-      showFlash('Koleksi pakaian baru berhasil diterbitkan ke katalog!');
+      setSupabaseProducts((prev) => [created, ...prev]);
+      showFlash('Koleksi pakaian baru berhasil disimpan ke Supabase!');
       return true;
-    } catch {
-      showFlash(
-        'Gagal menyimpan ke memori browser (ukuran foto terlalu besar). Gunakan foto lain atau Tautan URL.',
-        'error'
-      );
+    } catch (err: any) {
+      showFlash(err?.message || 'Gagal menyimpan produk ke Supabase.', 'error');
       return false;
     } finally {
       setSubmitting(false);
@@ -751,22 +693,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setSubmitting(true);
     try {
-      const chosenImage = data.image?.trim() || existing?.image || DEFAULT_IMAGE;
-      const safeApiImage = chosenImage.startsWith('data:') ? DEFAULT_IMAGE : chosenImage;
-
-      const apiPayload: NewProductPayload = {
+      const updatedFromDb = await updateProductInSupabase(id, {
         title: data.title,
-        price: data.txType === 'Jual' ? data.price : 0,
+        price: data.price,
         description: data.description,
         category: data.category,
-        image: safeApiImage,
-      };
+        image: data.image?.trim() || existing?.image || DEFAULT_IMAGE,
+        txType: data.txType,
+        condition: data.condition,
+        size: data.size,
+        location: data.location,
+      });
 
-      try {
-        await api.put(`/products/${id}`, apiPayload);
-      } catch {}
-
-      const updatedItem: Product = {
+      const updatedItem: Product = updatedFromDb || {
         ...(existing || {
           id,
           seller: activeUsername,
@@ -778,7 +717,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         price: data.txType === 'Jual' ? data.price : 0,
         description: data.description,
         category: data.category,
-        image: chosenImage,
+        image: data.image?.trim() || existing?.image || DEFAULT_IMAGE,
         id,
         txType: data.txType,
         condition: data.condition,
@@ -787,19 +726,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isUserCreated: true,
       };
 
-      const existsInCustom = customProducts.some((item) => item.id === id);
-      const nextCustom = existsInCustom
-        ? customProducts.map((item) => (item.id === id ? updatedItem : item))
-        : [updatedItem, ...customProducts];
+      setSupabaseProducts((prev) =>
+        prev.map((item) => (item.id === id ? updatedItem : item))
+      );
 
-      await persistCustomProducts(nextCustom);
-      setCustomProducts(nextCustom);
+      if (customProducts.some((item) => item.id === id)) {
+        const nextCustom = customProducts.map((item) => (item.id === id ? updatedItem : item));
+        await persistCustomProducts(nextCustom);
+        setCustomProducts(nextCustom);
+      }
 
       setEditingProduct(null);
       showFlash(`Perubahan pada "${updatedItem.title}" berhasil disimpan!`);
       return true;
-    } catch {
-      showFlash('Gagal menyimpan perubahan produk. Coba ganti foto dengan ukuran lebih kecil.', 'error');
+    } catch (err: any) {
+      showFlash(err?.message || 'Gagal menyimpan perubahan produk.', 'error');
       return false;
     } finally {
       setSubmitting(false);
@@ -816,9 +757,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     try {
-      try {
-        await api.delete(`/products/${id}`);
-      } catch {}
+      await deleteProductFromSupabase(id);
+
+      setSupabaseProducts((prev) => prev.filter((item) => item.id !== id));
 
       const nextCustom = customProducts.filter((item) => item.id !== id);
       const nextDeleted = deletedProductIds.includes(id)
@@ -839,9 +780,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       if (editingProduct?.id === id) setEditingProduct(null);
-      showFlash(`Item #${id} berhasil dihapus dari etalase.`);
-    } catch {
-      showFlash('Gagal menghapus item.', 'error');
+      showFlash(`Item #${id} berhasil dihapus dari Supabase.`);
+    } catch (err: any) {
+      showFlash(err?.message || 'Gagal menghapus item.', 'error');
     }
   };
 
@@ -919,7 +860,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       requester_id: currentUser.username,
       owner_id: targetProduct.seller,
       offered_product_id: offeredProduct.id,
-      message: message.trim() || `Halo ${targetProduct.seller}, saya ingin menukar dengan ${offeredProduct.title}.`,
+      message:
+        message.trim() ||
+        `Halo ${targetProduct.seller}, saya ingin menukar dengan ${offeredProduct.title}.`,
       status: 'Pending',
       created_at: now,
       updated_at: now,
@@ -998,7 +941,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const cancelExchangeRequest: StoreContextType['cancelExchangeRequest'] = async (requestId) => {
     const req = exchangeRequests.find((r) => r.id === requestId);
-    if (!req) return { ok: false, message: 'Data pengajuan tidak ditemukan.' };
+    if (!req) return { ok: false, message: 'Data pengajuan tukar tidak ditemukan.' };
     if (req.status === 'Completed' || req.status === 'Rejected' || req.status === 'Cancelled') {
       return { ok: false, message: 'Pengajuan ini tidak dapat dibatalkan.' };
     }
@@ -1019,11 +962,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return { ok: true, message: 'Pengajuan tukar dibatalkan.' };
   };
 
-  const completeExchangeRequest: StoreContextType['completeExchangeRequest'] = async (requestId) => {
+  const completeExchangeRequest: StoreContextType['completeExchangeRequest'] = async (
+    requestId
+  ) => {
     const req = exchangeRequests.find((r) => r.id === requestId);
-    if (!req) return { ok: false, message: 'Data pengajuan tidak ditemukan.' };
+    if (!req) return { ok: false, message: 'Data pengajuan tukar tidak ditemukan.' };
     if (req.status !== 'Accepted') {
-      return { ok: false, message: 'Hanya transaksi yang sudah diterima yang dapat diselesaikan.' };
+      return { ok: false, message: 'Hanya pengajuan yang sudah disetujui yang dapat diselesaikan.' };
     }
 
     const now = getIsoNow();
@@ -1036,8 +981,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       item.id === requestId ? { ...item, status: 'Completed' as const, updated_at: now } : item
     );
     await persistExchanges(nextList);
-    showFlash(`Pertukaran ${req.id} selesai! Kedua pakaian ditandai selesai.`);
-    return { ok: true, message: 'Pertukaran pakaian selesai.' };
+    showFlash(`Tukar pakaian ${req.id} selesai! Kedua pakaian dihapus dari katalog tersedia.`);
+    return { ok: true, message: 'Tukar pakaian selesai.' };
   };
 
   // ==========================================
@@ -1054,13 +999,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return { ok: false, message: 'Silakan masuk terlebih dahulu untuk mengajukan donasi.' };
     }
     if (targetProduct.txType !== 'Donasi') {
-      return { ok: false, message: 'Pakaian ini tidak termasuk program donasi.' };
+      return { ok: false, message: 'Pakaian ini tidak tersedia untuk transaksi donasi.' };
     }
     if (targetProduct.seller === currentUser.username) {
-      return { ok: false, message: 'Anda tidak dapat mengajukan donasi untuk pakaian milik sendiri.' };
+      return { ok: false, message: 'Anda tidak dapat mengajukan donasi ke pakaian milik Anda sendiri.' };
     }
     if ((targetProduct.availability || 'available') !== 'available') {
-      return { ok: false, message: 'Pakaian donasi ini sedang diproses untuk penerima lain.' };
+      return { ok: false, message: 'Pakaian ini sedang dalam proses transaksi lain.' };
     }
 
     const duplicatePending = donationRequests.some(
@@ -1070,7 +1015,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         (r.status === 'Pending' || r.status === 'Accepted')
     );
     if (duplicatePending) {
-      return { ok: false, message: 'Anda sudah mengajukan permintaan donasi untuk pakaian ini.' };
+      return { ok: false, message: 'Anda sudah memiliki permintaan aktif untuk pakaian ini.' };
     }
 
     const now = getIsoNow();
@@ -1080,8 +1025,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       requester_id: currentUser.username,
       owner_id: targetProduct.seller,
       recipient_name: recipientName.trim() || currentUser.fullName,
-      delivery_note: deliveryNote?.trim() || '',
-      message: message.trim() || 'Saya membutuhkan pakaian ini dan siap mengatur pengambilan/pengiriman.',
+      delivery_note: deliveryNote?.trim(),
+      message:
+        message.trim() ||
+        `Halo ${targetProduct.seller}, saya ingin mengajukan penerimaan donasi untuk ${targetProduct.title}.`,
       status: 'Pending',
       created_at: now,
       updated_at: now,
@@ -1104,10 +1051,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const req = donationRequests.find((r) => r.id === requestId);
     if (!req) return { ok: false, message: 'Data permintaan donasi tidak ditemukan.' };
     if (!currentUser || req.owner_id !== currentUser.username) {
-      return { ok: false, message: 'Hanya pemberi donasi yang dapat merespons permintaan ini.' };
+      return { ok: false, message: 'Hanya pemilik pakaian yang dapat merespons permintaan ini.' };
     }
     if (req.status !== 'Pending') {
-      return { ok: false, message: 'Permintaan donasi ini sudah diproses sebelumnya.' };
+      return { ok: false, message: 'Permintaan ini sudah diproses sebelumnya.' };
     }
 
     const now = getIsoNow();
@@ -1115,7 +1062,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (decision === 'Accepted') {
       const targetAvail = availabilityMap[req.product_id] || 'available';
       if (targetAvail !== 'available') {
-        return { ok: false, message: 'Pakaian donasi ini sudah disetujui untuk penerima lain.' };
+        return { ok: false, message: 'Pakaian ini sudah disetujui untuk penerima lain.' };
       }
 
       await updateProductAvailability({ [req.product_id]: 'reserved' });
@@ -1131,8 +1078,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       await persistDonations(nextList);
-      showFlash(`Permintaan donasi ${req.id} diterima! Pakaian dikunci untuk ${req.recipient_name}.`);
-      return { ok: true, message: 'Permintaan donasi diterima.' };
+      showFlash(`Permintaan donasi ${req.id} disetujui!`);
+      return { ok: true, message: 'Permintaan donasi disetujui.' };
     }
 
     const nextList = donationRequests.map((item) =>
