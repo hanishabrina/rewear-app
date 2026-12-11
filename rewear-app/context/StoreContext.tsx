@@ -151,17 +151,8 @@ const DEFAULT_USERS: UserAccount[] = [
   },
 ];
 
-const DEFAULT_ORDERS: OrderItem[] = [
-  {
-    id: 'RW-2026-8841',
-    productTitle: 'Jaket Denim Selvedge 90s',
-    seller: '@nadia.wardrobe',
-    total: 135000,
-    status: 'Diproses',
-    image: DEFAULT_IMAGE,
-    paymentMethod: 'QRIS Instan',
-  },
-];
+// Kosongkan pesanan bawaan agar tidak muncul angka Pesanan (1) palsu saat login
+const DEFAULT_ORDERS: OrderItem[] = [];
 
 const DEFAULT_CHATS: ChatThreadItem[] = [
   {
@@ -312,10 +303,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           AsyncStorage.getItem(getOrdersKey(currentUser?.id)),
         ]);
         setSavedIds(savedRaw ? JSON.parse(savedRaw) : [1, 2]);
-        setOrders(ordersRaw ? JSON.parse(ordersRaw) : DEFAULT_ORDERS);
+        const parsedOrders: OrderItem[] = ordersRaw ? JSON.parse(ordersRaw) : [];
+        setOrders(
+          Array.isArray(parsedOrders)
+            ? parsedOrders.filter((o) => o.id !== 'RW-2026-8841')
+            : []
+        );
       } catch {
         setSavedIds([1, 2]);
-        setOrders(DEFAULT_ORDERS);
+        setOrders([]);
       }
     };
     loadUserPersonalData();
@@ -672,10 +668,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       setSupabaseProducts((prev) => [created, ...prev]);
-      showFlash('Koleksi pakaian baru berhasil disimpan ke Supabase!');
       return true;
     } catch (err: any) {
-      showFlash(err?.message || 'Gagal menyimpan produk ke Supabase.', 'error');
+      showFlash(err?.message || 'Gagal menyimpan produk.', 'error');
       return false;
     } finally {
       setSubmitting(false);
@@ -780,7 +775,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       if (editingProduct?.id === id) setEditingProduct(null);
-      showFlash(`Item #${id} berhasil dihapus dari Supabase.`);
+      showFlash(`Item #${id} berhasil dihapus.`);
     } catch (err: any) {
       showFlash(err?.message || 'Gagal menghapus item.', 'error');
     }
@@ -1092,7 +1087,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const cancelDonationRequest: StoreContextType['cancelDonationRequest'] = async (requestId) => {
     const req = donationRequests.find((r) => r.id === requestId);
-    if (!req) return { ok: false, message: 'Data permintaan tidak ditemukan.' };
+    if (!req) return { ok: false, message: 'Data permintaan donasi tidak ditemukan.' };
     if (req.status === 'Completed' || req.status === 'Rejected' || req.status === 'Cancelled') {
       return { ok: false, message: 'Permintaan ini tidak dapat dibatalkan.' };
     }
@@ -1112,7 +1107,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const completeDonationRequest: StoreContextType['completeDonationRequest'] = async (requestId) => {
     const req = donationRequests.find((r) => r.id === requestId);
-    if (!req) return { ok: false, message: 'Data permintaan tidak ditemukan.' };
+    if (!req) return { ok: false, message: 'Data permintaan donasi tidak ditemukan.' };
     if (req.status !== 'Accepted') {
       return { ok: false, message: 'Hanya donasi yang sudah disetujui yang dapat diselesaikan.' };
     }

@@ -77,7 +77,9 @@ export default function OrdersScreen({ navigation }: { navigation: any }) {
   } = useStore();
   const { isWide } = useResponsive();
 
-  const [activeTab, setActiveTab] = useState<MainTab>('tukar');
+  const [activeTab, setActiveTab] = useState<MainTab>(() =>
+    orders.length > 0 ? 'jual' : 'tukar'
+  );
   const [direction, setDirection] = useState<DirectionFilter>('all');
 
   const activeUsername = currentUser?.username || '@ihsan.archive';
@@ -597,11 +599,19 @@ export default function OrdersScreen({ navigation }: { navigation: any }) {
           {activeTab === 'tukar' &&
             (myExchanges.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Ionicons name="swap-horizontal-outline" size={30} color={Colors.primary} />
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="swap-horizontal-outline" size={26} color={Colors.primary} />
+                </View>
                 <Text style={styles.emptyTitle}>Belum ada transaksi Tukar Pakaian</Text>
                 <Text style={styles.emptySub}>
                   Pilih pakaian bertanda "Tukar" di katalog untuk mengajukan barter dengan koleksi Anda.
                 </Text>
+                <TouchableOpacity
+                  style={styles.emptyCtaBtn}
+                  onPress={() => navigation.navigate('Home')}
+                >
+                  <Text style={styles.emptyCtaText}>Jelajahi Katalog</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.listCol}>{myExchanges.map(renderExchangeCard)}</View>
@@ -610,11 +620,19 @@ export default function OrdersScreen({ navigation }: { navigation: any }) {
           {activeTab === 'donasi' &&
             (myDonations.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Ionicons name="heart-outline" size={30} color={Colors.primary} />
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="heart-outline" size={26} color={Colors.primary} />
+                </View>
                 <Text style={styles.emptyTitle}>Belum ada pengajuan Donasi</Text>
                 <Text style={styles.emptySub}>
                   Temukan pakaian bertanda "Donasi" di katalog atau bagikan pakaian layak pakai Anda secara gratis.
                 </Text>
+                <TouchableOpacity
+                  style={styles.emptyCtaBtn}
+                  onPress={() => navigation.navigate('Home')}
+                >
+                  <Text style={styles.emptyCtaText}>Jelajahi Katalog</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.listCol}>{myDonations.map(renderDonationCard)}</View>
@@ -623,11 +641,19 @@ export default function OrdersScreen({ navigation }: { navigation: any }) {
           {activeTab === 'jual' &&
             (orders.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Ionicons name="bag-outline" size={30} color={Colors.primary} />
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="bag-outline" size={26} color={Colors.primary} />
+                </View>
                 <Text style={styles.emptyTitle}>Belum ada pesanan Jual Beli</Text>
                 <Text style={styles.emptySub}>
-                  Pesanan pakaian yang Anda beli akan tercatat di halaman ini.
+                  Pesanan pakaian yang Anda beli dari katalog akan otomatis tercatat di sini.
                 </Text>
+                <TouchableOpacity
+                  style={styles.emptyCtaBtn}
+                  onPress={() => navigation.navigate('Home')}
+                >
+                  <Text style={styles.emptyCtaText}>Mulai Belanja di Katalog</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.listCol}>{orders.map(renderOrderCard)}</View>
@@ -668,7 +694,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 11,
     paddingHorizontal: 10,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.hairline,
@@ -709,11 +735,16 @@ const styles = StyleSheet.create({
   listCol: { gap: 14 },
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: 12,
-    padding: 15,
+    borderRadius: 14,
+    padding: 16,
     borderWidth: 1,
     borderColor: Colors.hairline,
     gap: 12,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -862,13 +893,30 @@ const styles = StyleSheet.create({
   outlineActionText: { color: Colors.inkMuted, fontSize: 12, fontWeight: '600' },
   emptyBox: {
     backgroundColor: Colors.surface,
-    padding: 32,
-    borderRadius: 12,
+    padding: 36,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: Colors.hairline,
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
-  emptyTitle: { fontSize: 14.5, fontWeight: '700', color: Colors.ink },
-  emptySub: { fontSize: 12.5, color: Colors.inkMuted, textAlign: 'center', lineHeight: 18 },
+  emptyIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  emptyTitle: { fontFamily: Fonts.serif, fontSize: 16, fontWeight: '700', color: Colors.ink },
+  emptySub: { fontSize: 12.5, color: Colors.inkMuted, textAlign: 'center', lineHeight: 18, maxWidth: 420 },
+  emptyCtaBtn: {
+    marginTop: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+  emptyCtaText: { color: Colors.surface, fontSize: 12.5, fontWeight: '700' },
 });

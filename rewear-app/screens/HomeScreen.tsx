@@ -1,9 +1,12 @@
-﻿import React, { useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   FlatList,
   Image,
   Platform,
+  Pressable,
   RefreshControl,
   SafeAreaView,
   ScrollView,
@@ -23,8 +26,188 @@ import { Product } from '../types/rewear';
 
 const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
+interface AnimatedCardProps {
+  item: Product;
+  index: number;
+  isWide: boolean;
+  cardWidthPercent: string;
+  isSaved: boolean;
+  onPressDetail: () => void;
+  onToggleSave: () => void;
+}
+
+const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
+  item,
+  index,
+  isWide,
+  cardWidthPercent,
+  isSaved,
+  onPressDetail,
+  onToggleSave,
+}) => {
+  const entrance = useRef(new Animated.Value(0)).current;
+  const hoverScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    entrance.setValue(0);
+    Animated.timing(entrance, {
+      toValue: 1,
+      duration: 420,
+      delay: Math.min(index, 8) * 55,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [item.id]);
+
+  const handleScale = (toValue: number) => {
+    Animated.spring(hoverScale, {
+      toValue,
+      friction: 7,
+      tension: 140,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  const getBadgeMeta = (type: Product['txType']) => {
+    if (type === 'Tukar') {
+      return { bg: Colors.badgeTukar, icon: 'swap-horizontal-outline' as const };
+    }
+    if (type === 'Donasi') {
+      return { bg: Colors.badgeDonasi, icon: 'heart-outline' as const };
+    }
+    return { bg: Colors.badgeJual, icon: 'pricetag-outline' as const };
+  };
+
+  const badgeMeta = getBadgeMeta(item.txType);
+
+  const translateY = entrance.interpolate({
+    inputRange: [0, 1],
+    outputRange: [18, 0],
+  });
+
+  const entranceScale = entrance.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.96, 1],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.card,
+        {
+          width: cardWidthPercent as any,
+          opacity: entrance,
+          transform: [
+            { translateY },
+            { scale: Animated.multiply(entranceScale, hoverScale) },
+          ],
+        },
+      ]}
+    >
+      <Pressable
+        onPress={onPressDetail}
+        onPressIn={() => handleScale(0.985)}
+        onPressOut={() => handleScale(1)}
+        {...(Platform.OS === 'web'
+          ? {
+              onHoverIn: () => handleScale(1.018),
+              onHoverOut: () => handleScale(1),
+            }
+          : {})}
+      >
+        <View style={[styles.imgBox, isWide && { height: 220 }]}>
+          <Image source={{ uri: item.image }} style={styles.cardImg} resizeMode="contain" />
+
+          {/* Pill Mode Transaksi */}
+          <View style={[styles.badge, { backgroundColor: badgeMeta.bg }]}>
+            <Ionicons name={badgeMeta.icon} size={11} color={Colors.surface} />
+            <Text style={styles.badgeText}>{item.txType}</Text>
+          </View>
+
+          {/* Tombol Simpan Kaca */}
+          <TouchableOpacity
+            style={styles.floatingGlassBookmark}
+            activeOpacity={0.8}
+            onPress={onToggleSave}
+          >
+            <GlassView
+              variant={isSaved ? 'maroon' : 'white'}
+              intensity={75}
+              style={styles.glassCircleInner}
+            >
+              <Ionicons
+                name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                size={14}
+                color={isSaved ? Colors.surface : Colors.primary}
+              />
+            </GlassView>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.cardBody}>
+          <View style={styles.metaTopRow}>
+            <Text style={styles.cardCategory} numberOfLines={1}>
+              {item.category} · Size {item.size}
+            </Text>
+          </View>
+
+          <Text style={styles.cardTitle} numberOfLines={1}>
+            {item.title}
+          </Text>
+
+          <Text style={styles.cardPrice}>
+            {item.txType === 'Jual'
+              ? `Rp${item.price.toLocaleString('id-ID')}`
+              : item.txType === 'Donasi'
+              ? 'Gratis (Donasi)'
+              : 'Barter (Tukar)'}
+          </Text>
+
+          <View style={styles.cardSubRow}>
+            <Text style={styles.cardMeta} numberOfLines={1}>
+              {item.condition} · {item.location}
+            </Text>
+          </View>
+
+          <View style={styles.sellerTagRow}>
+            <Ionicons name="person-circle-outline" size={13} color={Colors.primary} />
+            <Text style={styles.sellerTagText} numberOfLines={1}>
+              {item.seller}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+
+      <View style={styles.cardFooterBtns}>
+        <TouchableOpacity
+          style={styles.detailCardBtn}
+          activeOpacity={0.85}
+          onPress={onPressDetail}
+        >
+          <Text style={styles.detailCardBtnText}>Lihat Detail</Text>
+          <Ionicons name="chevron-forward" size={13} color={Colors.primary} />
+        </TouchableOpacity>
+      </View>
+    </Animated.View>
+  );
+};
+
 export default function HomeScreen({ navigation }: { navigation: any }) {
-  const { products, categories, orders, savedIds, toggleSaved, startEditing, loading, error, flash, setFlash, fetchProducts, unreadChatCount, openChatInbox } = useStore();
+  const {
+    products,
+    categories,
+    orders,
+    savedIds,
+    toggleSaved,
+    startEditing,
+    loading,
+    error,
+    flash,
+    setFlash,
+    fetchProducts,
+    unreadChatCount,
+    openChatInbox,
+  } = useStore();
   const { isWide, numColumns } = useResponsive();
   const [selectedCat, setSelectedCat] = useState('Semua');
   const [modeFilter, setModeFilter] = useState<'Semua' | 'Jual' | 'Tukar' | 'Donasi'>('Semua');
@@ -41,85 +224,39 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     setRefreshing(false);
   };
 
-  const visibleProducts = products.filter((p) => modeFilter === 'Semua' || p.txType === modeFilter);
-
-  const getBadgeColor = (type: Product['txType']) => {
-    if (type === 'Tukar') return Colors.badgeTukar;
-    if (type === 'Donasi') return Colors.badgeDonasi;
-    return Colors.badgeJual;
-  };
+  const visibleProducts = products.filter(
+    (p) => modeFilter === 'Semua' || p.txType === modeFilter
+  );
 
   const cardWidthPercent = numColumns === 3 ? '31.8%' : '48.2%';
 
-  const renderCard = ({ item }: { item: Product }) => {
-    const isSaved = savedIds.includes(item.id);
-    return (
-      <View style={[styles.card, { width: cardWidthPercent }]}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => navigation.navigate('Detail', { product: item })}
-        >
-          <View style={[styles.imgBox, isWide && { height: 210 }]}>
-            <Image source={{ uri: item.image }} style={styles.cardImg} resizeMode="contain" />
-
-            {/* Translucent Glass Mode Pill */}
-            <View style={[styles.badge, { backgroundColor: getBadgeColor(item.txType) }]}>
-              <Text style={styles.badgeText}>{item.txType}</Text>
-            </View>
-
-            {/* Floating Glass Bookmark Button */}
-            <TouchableOpacity
-              style={styles.floatingGlassBookmark}
-              activeOpacity={0.8}
-              onPress={() => toggleSaved(item.id)}
-            >
-              <GlassView
-                variant={isSaved ? 'maroon' : 'white'}
-                intensity={70}
-                style={styles.glassCircleInner}
-              >
-                <Ionicons
-                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                  size={14}
-                  color={isSaved ? Colors.surface : Colors.primary}
-                />
-              </GlassView>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.cardBody}>
-            <Text style={styles.cardCategory} numberOfLines={1}>
-              {item.category} · Size {item.size}
-            </Text>
-            <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
-            <Text style={styles.cardPrice}>
-              {item.txType === 'Jual'
-                ? `Rp${item.price.toLocaleString('id-ID')}`
-                : item.txType === 'Donasi'
-                ? 'Gratis (Donasi)'
-                : 'Barter (Tukar)'}
-            </Text>
-            <Text style={styles.cardMeta} numberOfLines={1}>{item.condition} · {item.location}</Text>
-          </View>
-        </TouchableOpacity>
-
-        <View style={styles.cardFooterBtns}>
-          <TouchableOpacity
-            style={styles.detailCardBtn}
-            onPress={() => navigation.navigate('Detail', { product: item })}
-          >
-            <Text style={styles.detailCardBtnText}>Lihat Detail</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
+  const renderCard = ({ item, index }: { item: Product; index: number }) => (
+    <AnimatedCatalogCard
+      item={item}
+      index={index}
+      isWide={isWide}
+      cardWidthPercent={cardWidthPercent}
+      isSaved={savedIds.includes(item.id)}
+      onPressDetail={() => navigation.navigate('Detail', { product: item })}
+      onToggleSave={() => toggleSaved(item.id)}
+    />
+  );
 
   const renderMobileHeader = () => (
     <View>
       {flash && (
-        <View style={[styles.flashBar, flash.type === 'error' ? styles.flashError : styles.flashSuccess]}>
-          <Text style={[styles.flashText, { color: flash.type === 'error' ? Colors.errorText : Colors.successText }]}>
+        <View
+          style={[
+            styles.flashBar,
+            flash.type === 'error' ? styles.flashError : styles.flashSuccess,
+          ]}
+        >
+          <Text
+            style={[
+              styles.flashText,
+              { color: flash.type === 'error' ? Colors.errorText : Colors.successText },
+            ]}
+          >
             {flash.text}
           </Text>
           <TouchableOpacity onPress={() => setFlash(null)}>
@@ -129,7 +266,11 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
       )}
 
       <View style={styles.catRow}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16 }}
+        >
           {(categories.length > 0 ? categories : ['Semua']).map((cat) => {
             const active = selectedCat === cat;
             return (
@@ -166,7 +307,6 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   if (isWide) {
     return (
       <SmoothView style={styles.container}>
-        {/* Ambient Soft Color Orbs Behind Frosted Glass */}
         <View style={styles.ambientOrbTop} pointerEvents="none" />
         <View style={styles.ambientOrbSide} pointerEvents="none" />
 
@@ -177,12 +317,13 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <View style={styles.webSidebar}>
             <TouchableOpacity
               style={styles.sidebarUploadBtn}
+              activeOpacity={0.88}
               onPress={() => {
                 startEditing(null);
                 navigation.navigate('Sell');
               }}
             >
-              <Ionicons name="add" size={18} color={Colors.surface} />
+              <Ionicons name="add-circle-outline" size={18} color={Colors.surface} />
               <Text style={styles.sidebarUploadText}>Unggah Pakaian</Text>
             </TouchableOpacity>
 
@@ -196,7 +337,9 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                     style={[styles.sidebarItem, active && styles.sidebarItemActive]}
                     onPress={() => setModeFilter(m)}
                   >
-                    <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>{m}</Text>
+                    <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>
+                      {m}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
@@ -212,14 +355,16 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                     style={[styles.sidebarItem, active && styles.sidebarItemActive]}
                     onPress={() => handleSelectCategory(cat)}
                   >
-                    <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>{cat}</Text>
+                    <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>
+                      {cat}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
             </GlassView>
           </View>
 
-          {/* Right Scrollable Product Grid (Scrolls Underneath Floating Glass Navbar) */}
+          {/* Right Scrollable Product Grid */}
           <View style={styles.webMainCol}>
             {loading ? (
               <View style={styles.centerBox}>
@@ -243,8 +388,19 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                 ListHeaderComponent={
                   <View style={{ paddingTop: 90 }}>
                     {flash && (
-                      <View style={[styles.flashBar, { marginHorizontal: 0, marginBottom: 14 }, flash.type === 'error' ? styles.flashError : styles.flashSuccess]}>
-                        <Text style={[styles.flashText, { color: flash.type === 'error' ? Colors.errorText : Colors.successText }]}>
+                      <View
+                        style={[
+                          styles.flashBar,
+                          { marginHorizontal: 0, marginBottom: 14 },
+                          flash.type === 'error' ? styles.flashError : styles.flashSuccess,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.flashText,
+                            { color: flash.type === 'error' ? Colors.errorText : Colors.successText },
+                          ]}
+                        >
                           {flash.text}
                         </Text>
                         <TouchableOpacity onPress={() => setFlash(null)}>
@@ -255,14 +411,18 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 
                     <View style={styles.webCatalogTop}>
                       <View>
+                        <Text style={styles.webCatalogEyebrow}>CURATED PRELOVED CATALOG</Text>
                         <Text style={styles.webCatalogTitle}>
                           {selectedCat === 'Semua' ? 'Semua Koleksi Pakaian' : selectedCat}
                         </Text>
                         <Text style={styles.webCatalogSub}>
-                          Menampilkan {visibleProducts.length} item · Filter: {modeFilter}
+                          Menampilkan {visibleProducts.length} koleksi pilihan · Filter: {modeFilter}
                         </Text>
                       </View>
-                      <TouchableOpacity style={styles.webSearchShortcut} onPress={() => navigation.navigate('Explore')}>
+                      <TouchableOpacity
+                        style={styles.webSearchShortcut}
+                        onPress={() => navigation.navigate('Explore')}
+                      >
                         <Ionicons name="search-outline" size={16} color={Colors.primary} />
                         <Text style={styles.webSearchShortcutText}>Cari Kata Kunci</Text>
                       </TouchableOpacity>
@@ -281,7 +441,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     );
   }
 
-  // MOBILE LAYOUT WITH FROSTED GLASS HEADER & FLOATING DOCK
+  // MOBILE LAYOUT
   return (
     <SmoothView style={styles.container}>
       <View style={styles.ambientOrbTop} pointerEvents="none" />
@@ -289,14 +449,31 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         <GlassView
           variant="white"
           intensity={80}
-          style={[styles.mobileGlassHeader, { paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 10 }]}
+          style={[
+            styles.mobileGlassHeader,
+            { paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 10 },
+          ]}
         >
           <Text style={styles.mobileBrand}>ReWear</Text>
           <View style={styles.mobileHeaderRight}>
-            <TouchableOpacity style={styles.headerActionBtn} onPress={openChatInbox}><Ionicons name="chatbubble-ellipses-outline" size={19} color={Colors.primary} />{unreadChatCount > 0 && (<View style={styles.badgeDot}><Text style={styles.badgeDotText}>{unreadChatCount}</Text></View>)}</TouchableOpacity><TouchableOpacity style={styles.headerActionBtn} onPress={() => navigation.navigate('Explore')}>
+            <TouchableOpacity style={styles.headerActionBtn} onPress={openChatInbox}>
+              <Ionicons name="chatbubble-ellipses-outline" size={19} color={Colors.primary} />
+              {unreadChatCount > 0 && (
+                <View style={styles.badgeDot}>
+                  <Text style={styles.badgeDotText}>{unreadChatCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.headerActionBtn}
+              onPress={() => navigation.navigate('Explore')}
+            >
               <Ionicons name="search-outline" size={19} color={Colors.primary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.headerActionBtn} onPress={() => navigation.navigate('Orders')}>
+            <TouchableOpacity
+              style={styles.headerActionBtn}
+              onPress={() => navigation.navigate('Orders')}
+            >
               <Ionicons name="bag-outline" size={19} color={Colors.primary} />
               {orders.length > 0 && (
                 <View style={styles.badgeDot}>
@@ -322,7 +499,11 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         ) : (
           <FlatList
             key="mobile-grid-2"
-            style={Platform.OS === 'web' ? ({ flex: 1, minHeight: 0, overflowY: 'auto' } as any) : { flex: 1 }}
+            style={
+              Platform.OS === 'web'
+                ? ({ flex: 1, minHeight: 0, overflowY: 'auto' } as any)
+                : { flex: 1 }
+            }
             data={visibleProducts}
             numColumns={2}
             keyExtractor={(item) => String(item.id)}
@@ -334,7 +515,13 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
               paddingBottom: 96,
             }}
             showsVerticalScrollIndicator={true}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} />}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={[Colors.primary]}
+              />
+            }
           />
         )}
       </Container>
@@ -378,14 +565,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
     backgroundColor: Colors.primary,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    borderRadius: 13,
     marginBottom: 20,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 4,
   },
   sidebarUploadText: { color: Colors.surface, fontSize: 13.5, fontWeight: '700' },
-  sidebarSectionTitle: { fontSize: 10.5, letterSpacing: 1.4, fontWeight: '700', color: Colors.inkMuted, marginBottom: 8, marginTop: 6 },
+  sidebarSectionTitle: {
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    fontWeight: '700',
+    color: Colors.inkMuted,
+    marginBottom: 8,
+    marginTop: 6,
+  },
   sidebarGroup: { borderRadius: 14, padding: 6, marginBottom: 16 },
   sidebarItem: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 9 },
   sidebarItemActive: { backgroundColor: 'rgba(89, 22, 34, 0.11)' },
@@ -395,19 +594,32 @@ const styles = StyleSheet.create({
   webCatalogTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 18,
-    paddingBottom: 12,
+    alignItems: 'flex-end',
+    marginBottom: 20,
+    paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: Colors.hairline,
   },
-  webCatalogTitle: { fontFamily: Fonts.serif, fontSize: 22, fontWeight: '700', color: Colors.ink, textTransform: 'capitalize' },
-  webCatalogSub: { fontSize: 12.5, color: Colors.inkMuted, marginTop: 2 },
+  webCatalogEyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontWeight: '700',
+    color: Colors.primary,
+    marginBottom: 3,
+  },
+  webCatalogTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 24,
+    fontWeight: '700',
+    color: Colors.ink,
+    textTransform: 'capitalize',
+  },
+  webCatalogSub: { fontSize: 12.5, color: Colors.inkMuted, marginTop: 3 },
   webSearchShortcut: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.72)',
+    backgroundColor: 'rgba(255,255,255,0.82)',
     borderWidth: 1,
     borderColor: Colors.glassBorder,
     paddingHorizontal: 14,
@@ -453,7 +665,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeDotText: { color: Colors.surface, fontSize: 9.5, fontWeight: '700' },
-  flashBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 10, padding: 11, borderRadius: 10, borderWidth: 1 },
+  flashBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   flashSuccess: { backgroundColor: Colors.successBg, borderColor: Colors.successBorder },
   flashError: { backgroundColor: Colors.errorBg, borderColor: Colors.errorBorder },
   flashText: { fontSize: 12.5, fontWeight: '600', flex: 1, marginRight: 8 },
@@ -463,22 +684,35 @@ const styles = StyleSheet.create({
   catText: { fontSize: 13, fontWeight: '600', color: Colors.inkMuted, textTransform: 'capitalize' },
   catTextActive: { color: Colors.primary, fontWeight: '700' },
   modeRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 6, marginBottom: 14 },
-  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.hairline, alignItems: 'center' },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 9,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    alignItems: 'center',
+  },
   modeBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   modeBtnText: { fontSize: 12, fontWeight: '600', color: Colors.ink },
   modeBtnTextActive: { color: Colors.surface, fontWeight: '700' },
   // Product Card
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.hairline,
     marginBottom: 18,
     overflow: 'hidden',
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 3,
   },
   imgBox: {
-    height: 165,
-    backgroundColor: Colors.surface,
+    height: 170,
+    backgroundColor: '#FAF7F5',
     padding: 14,
     justifyContent: 'center',
     alignItems: 'center',
@@ -490,6 +724,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
@@ -509,19 +746,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardBody: { padding: 12, paddingBottom: 8 },
+  cardBody: { padding: 13, paddingBottom: 9 },
+  metaTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardCategory: { fontSize: 10.5, color: Colors.inkMuted, textTransform: 'capitalize' },
-  cardTitle: { fontSize: 13.5, fontWeight: '700', color: Colors.ink, marginTop: 3 },
-  cardPrice: { fontSize: 14, fontWeight: '800', color: Colors.primary, marginTop: 4 },
-  cardMeta: { fontSize: 11, color: Colors.inkMuted, marginTop: 2 },
-  cardFooterBtns: { paddingHorizontal: 12, paddingBottom: 12 },
-  detailCardBtn: { backgroundColor: Colors.primarySoft, paddingVertical: 8, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  detailCardBtnText: { fontSize: 11.5, fontWeight: '700', color: Colors.primary },
+  cardTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: Colors.ink,
+    marginTop: 3,
+  },
+  cardPrice: { fontSize: 14.5, fontWeight: '800', color: Colors.primary, marginTop: 4 },
+  cardSubRow: { marginTop: 3 },
+  cardMeta: { fontSize: 11, color: Colors.inkMuted },
+  sellerTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 7,
+    paddingTop: 7,
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
+  },
+  sellerTagText: { fontSize: 11, fontWeight: '600', color: Colors.primary, flex: 1 },
+  cardFooterBtns: { paddingHorizontal: 13, paddingBottom: 13 },
+  detailCardBtn: {
+    flexDirection: 'row',
+    gap: 4,
+    backgroundColor: Colors.primarySoft,
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailCardBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
   centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   mutedText: { marginTop: 10, color: Colors.inkMuted, fontSize: 13 },
-  errorBox: { margin: 16, padding: 18, backgroundColor: Colors.errorBg, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: Colors.errorBorder },
+  errorBox: {
+    margin: 16,
+    padding: 18,
+    backgroundColor: Colors.errorBg,
+    borderRadius: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.errorBorder,
+  },
   errorText: { color: Colors.errorText, fontSize: 13, textAlign: 'center', marginBottom: 12 },
   retryBtn: { backgroundColor: Colors.primary, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 8 },
   retryText: { color: Colors.surface, fontWeight: '700', fontSize: 12.5 },
 });
-
