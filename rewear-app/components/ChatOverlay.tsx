@@ -4,18 +4,18 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  SafeAreaView,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import GlassView from './GlassView';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
-import { useResponsive } from '../hooks/useResponsive';
+import { TransactionType } from '../types/rewear';
 
 export interface ChatMessageItem {
   id: string;
@@ -30,7 +30,7 @@ export interface ChatThreadItem {
   productId: number;
   productTitle: string;
   productPrice: number;
-  productTxType: 'Jual' | 'Tukar' | 'Donasi';
+  productTxType: TransactionType;
   productImage: string;
   unread: boolean;
   messages: ChatMessageItem[];
@@ -47,11 +47,10 @@ interface ChatOverlayProps {
   onSendMessage: (threadId: string, text: string) => void;
 }
 
-const QUICK_PROMPTS = [
-  'Halo kak, apakah pakaian ini masih tersedia?',
-  'Boleh minta detail ukuran LD & panjangnya?',
+const QUICK_REPLIES = [
+  'Halo kak, item ini masih ada?',
   'Bisa nego tipis kak?',
-  'Tertarik tukar koleksi, apakah bisa?',
+  'Lokasi COD / kirim di mana ya?',
 ];
 
 export default function ChatOverlay({
@@ -64,229 +63,319 @@ export default function ChatOverlay({
   onClose,
   onSendMessage,
 }: ChatOverlayProps) {
-  const { isWide } = useResponsive();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 768;
   const [draft, setDraft] = useState('');
-  const scrollRef = useRef<ScrollView | null>(null);
+  const messagesScrollRef = useRef<any>(null);
 
-  const activeThread = threads.find((t) => t.id === activeThreadId) || (isWide ? threads[0] : undefined);
+  const activeThread = threads.find((t) => t.id === activeThreadId) || null;
+  const isTyping = Boolean(activeThread && typingThreadId === activeThread.id);
 
   useEffect(() => {
-    if (visible && activeThread) {
-      setTimeout(() => {
-        scrollRef.current?.scrollToEnd({ animated: true });
-      }, 120);
-    }
-  }, [visible, activeThread?.id, activeThread?.messages.length, typingThreadId]);
+    if (!visible || Platform.OS !== 'web') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [visible, onClose]);
 
-  if (!visible) return null;
+  useEffect(() => {
+    if (!activeThread) return;
+    const timer = setTimeout(() => {
+      messagesScrollRef.current?.scrollToEnd?.({ animated: true });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [activeThread?.id, activeThread?.messages.length, isTyping]);
 
-  const handleSend = (customText?: string) => {
-    const content = (customText ?? draft).trim();
-    if (!content || !activeThread) return;
-    onSendMessage(activeThread.id, content);
-    if (!customText) setDraft('');
+  const handleSend = () => {
+    const clean = draft.trim();
+    if (!clean || !activeThread) return;
+    onSendMessage(activeThread.id, clean);
+    setDraft('');
   };
 
-  const renderThreadList = () => (
-    <View style={[styles.listPane, isWide && styles.webListPane]}>
-      <View style={styles.paneHeader}>
-        <View>
-          <Text style={styles.paneTitle}>Pesan Penjual</Text>
-          <Text style={styles.paneSub}>{threads.length} percakapan aktif</Text>
-        </View>
-        {!isWide && (
-          <TouchableOpacity style={styles.closeIconBtn} onPress={onClose}>
-            <Ionicons name="close" size={20} color={Colors.primary} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8 }}>
-        {threads.map((item) => {
-          const isSelected = activeThread?.id === item.id;
-          const lastMsg = item.messages[item.messages.length - 1];
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.threadCard, isSelected && styles.threadCardActive]}
-              onPress={() => onSelectThread(item.id)}
-            >
-              <View style={styles.sellerAvatar}>
-                <Text style={styles.sellerAvatarText}>
-                  {item.seller.replace('@', '')[0]?.toUpperCase() || 'P'}
-                </Text>
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <View style={styles.threadTopRow}>
-                  <Text style={styles.threadSeller} numberOfLines={1}>{item.seller}</Text>
-                  <Text style={styles.threadTime}>{lastMsg?.time || 'Baru'}</Text>
-                </View>
-                <Text style={styles.threadProduct} numberOfLines={1}>{item.productTitle}</Text>
-                <Text style={styles.threadPreview} numberOfLines={1}>
-                  {lastMsg ? lastMsg.text : 'Mulai percakapan dengan penjual...'}
-                </Text>
-              </View>
-
-              {item.unread && <View style={styles.unreadDot} />}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-
-  const renderConversation = () => {
-    if (!activeThread) {
-      return (
-        <View style={[styles.chatPane, styles.emptyConversation]}>
-          <Ionicons name="chatbubbles-outline" size={38} color={Colors.inkMuted} />
-          <Text style={styles.emptyChatText}>Pilih percakapan untuk mulai chat dengan penjual</Text>
-        </View>
-      );
-    }
-
-    const isSellerTyping = typingThreadId === activeThread.id;
-
-    return (
-      <View style={styles.chatPane}>
-        {/* Chat Top Header */}
-        <View style={styles.chatHeader}>
-          {!isWide && (
-            <TouchableOpacity style={styles.backBtn} onPress={onBackToList}>
-              <Ionicons name="arrow-back" size={18} color={Colors.primary} />
-            </TouchableOpacity>
-          )}
-
-          <View style={styles.sellerAvatarSmall}>
-            <Text style={styles.sellerAvatarTextSmall}>
-              {activeThread.seller.replace('@', '')[0]?.toUpperCase() || 'P'}
-            </Text>
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={styles.chatSellerName}>{activeThread.seller}</Text>
-            <View style={styles.onlineRow}>
-              <View style={styles.onlineDot} />
-              <Text style={styles.onlineText}>
-                {isSellerTyping ? 'Sedang mengetik...' : 'Online · Biasanya membalas cepat'}
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity style={styles.closeIconBtn} onPress={onClose}>
-            <Ionicons name="close" size={20} color={Colors.primary} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Pinned Product Context Card */}
-        <View style={styles.productContextBar}>
-          <Image source={{ uri: activeThread.productImage }} style={styles.contextImg} resizeMode="contain" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.contextLabel}>MENDISKUSIKAN PAKAIAN</Text>
-            <Text style={styles.contextTitle} numberOfLines={1}>{activeThread.productTitle}</Text>
-            <Text style={styles.contextPrice}>
-              {activeThread.productTxType === 'Jual'
-                ? `Rp${activeThread.productPrice.toLocaleString('id-ID')}`
-                : activeThread.productTxType === 'Donasi'
-                ? 'Gratis (Donasi)'
-                : 'Barter (Tukar)'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Messages Area */}
-        <ScrollView
-          ref={scrollRef}
-          style={{ flex: 1, backgroundColor: Colors.background }}
-          contentContainerStyle={{ padding: 16, gap: 10 }}
-          showsVerticalScrollIndicator={true}
-        >
-          {activeThread.messages.map((msg) => {
-            const isBuyer = msg.sender === 'buyer';
-            return (
-              <View
-                key={msg.id}
-                style={[styles.bubbleRow, isBuyer ? styles.bubbleRowRight : styles.bubbleRowLeft]}
-              >
-                <View style={[styles.bubble, isBuyer ? styles.buyerBubble : styles.sellerBubble]}>
-                  <Text style={[styles.bubbleText, isBuyer && { color: Colors.surface }]}>{msg.text}</Text>
-                  <Text style={[styles.bubbleTime, isBuyer && { color: 'rgba(255,255,255,0.75)' }]}>
-                    {msg.time}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-
-          {isSellerTyping && (
-            <View style={[styles.bubbleRow, styles.bubbleRowLeft]}>
-              <View style={[styles.bubble, styles.sellerBubble]}>
-                <Text style={styles.typingIndicator}>{activeThread.seller} sedang mengetik...</Text>
-              </View>
-            </View>
-          )}
-        </ScrollView>
-
-        {/* Quick Question Chips */}
-        <View style={styles.quickStrip}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 7 }}>
-            {QUICK_PROMPTS.map((q) => (
-              <TouchableOpacity key={q} style={styles.quickChip} onPress={() => handleSend(q)}>
-                <Text style={styles.quickChipText}>{q}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Message Input Bar */}
-        <View style={styles.inputBar}>
-          <TextInput
-            style={styles.textInput}
-            placeholder={`Tulis pesan ke ${activeThread.seller}...`}
-            placeholderTextColor={Colors.inkMuted}
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={() => handleSend()}
-          />
-          <TouchableOpacity
-            style={[styles.sendBtn, !draft.trim() && { opacity: 0.45 }]}
-            onPress={() => handleSend()}
-            disabled={!draft.trim()}
-          >
-            <Ionicons name="send" size={16} color={Colors.surface} />
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
+  const formatProductPrice = (thread: ChatThreadItem) => {
+    if (thread.productTxType === 'Donasi') return 'Gratis (Donasi)';
+    if (thread.productTxType === 'Tukar') return 'Barter / Tukar';
+    return `Rp${thread.productPrice.toLocaleString('id-ID')}`;
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <SafeAreaView style={[styles.safeWrap, !isWide && { paddingTop: Platform.OS === 'android' ? StatusBarInset : 0 }]}>
-          <KeyboardAvoidingView
-            style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View style={[styles.backdrop, !isWide && styles.backdropMobile]}>
+        {/* Area luar dialog untuk menutup chat saat diklik */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={[styles.dialogCard, !isWide && styles.dialogCardMobile]}
+        >
+          {/* Header Atas dengan Tombol Kembali & Tombol Keluar (X) */}
+          <View
+            style={[
+              styles.header,
+              !isWide && {
+                paddingTop: (Platform.OS === 'web' ? 14 : StatusBarInset + 10),
+              },
+            ]}
           >
-            <GlassView
-              variant="white"
-              intensity={90}
-              style={[styles.modalContainer, isWide ? styles.webModalSize : styles.mobileModalSize]}
-            >
-              {isWide ? (
-                <View style={styles.splitBody}>
-                  {renderThreadList()}
-                  {renderConversation()}
-                </View>
-              ) : activeThreadId ? (
-                renderConversation()
+            <View style={styles.headerLeft}>
+              {activeThread ? (
+                <TouchableOpacity
+                  style={styles.iconActionBtn}
+                  onPress={onBackToList}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Kembali ke daftar chat"
+                >
+                  <Ionicons name="arrow-back" size={18} color={Colors.primary} />
+                </TouchableOpacity>
               ) : (
-                renderThreadList()
+                <View style={styles.headerBadgeIcon}>
+                  <Ionicons name="chatbubbles-outline" size={18} color={Colors.primary} />
+                </View>
               )}
-            </GlassView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
+
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.headerTitle} numberOfLines={1}>
+                  {activeThread ? activeThread.seller : 'Pesan & Negosiasi'}
+                </Text>
+                <Text style={styles.headerSubtitle} numberOfLines={1}>
+                  {activeThread
+                    ? activeThread.productTitle
+                    : `${threads.length} percakapan aktif`}
+                </Text>
+              </View>
+            </View>
+
+            {/* Tombol Keluar / Tutup Chat */}
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={onClose}
+              activeOpacity={0.8}
+              accessibilityLabel="Tutup chat"
+            >
+              <Ionicons name="close" size={18} color={Colors.primary} />
+              <Text style={styles.closeBtnText}>Tutup</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Isi Utama: Daftar Chat atau Ruang Obrolan */}
+          {!activeThread ? (
+            <ScrollView
+              style={styles.listScroll}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={true}
+            >
+              {threads.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <Ionicons
+                      name="chatbubble-ellipses-outline"
+                      size={30}
+                      color={Colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.emptyTitle}>Belum ada obrolan</Text>
+                  <Text style={styles.emptyDesc}>
+                    Buka salah satu pakaian di katalog lalu tekan tombol{' '}
+                    <Text style={{ fontWeight: '700', color: Colors.ink }}>Chat Penjual</Text>{' '}
+                    untuk mulai bertanya, nego harga, atau atur tukar/donasi.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyCloseCta}
+                    onPress={onClose}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.emptyCloseCtaText}>Kembali ke Katalog</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                threads.map((thread) => {
+                  const lastMsg = thread.messages[thread.messages.length - 1];
+                  return (
+                    <TouchableOpacity
+                      key={thread.id}
+                      style={[
+                        styles.threadCard,
+                        thread.unread && styles.threadCardUnread,
+                      ]}
+                      activeOpacity={0.85}
+                      onPress={() => onSelectThread(thread.id)}
+                    >
+                      <Image
+                        source={{ uri: thread.productImage }}
+                        style={styles.threadThumb}
+                        resizeMode="contain"
+                      />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={styles.threadTopRow}>
+                          <Text style={styles.threadSeller} numberOfLines={1}>
+                            {thread.seller}
+                          </Text>
+                          {lastMsg && (
+                            <Text style={styles.threadTime}>{lastMsg.time}</Text>
+                          )}
+                        </View>
+
+                        <Text style={styles.threadProduct} numberOfLines={1}>
+                          {thread.productTitle} · {formatProductPrice(thread)}
+                        </Text>
+
+                        <Text
+                          style={[
+                            styles.threadLastMsg,
+                            thread.unread && styles.threadLastMsgUnread,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {lastMsg ? lastMsg.text : 'Mulai percakapan...'}
+                        </Text>
+                      </View>
+
+                      {thread.unread && <View style={styles.unreadDot} />}
+                      <Ionicons
+                        name="chevron-forward"
+                        size={16}
+                        color={Colors.inkMuted}
+                      />
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+          ) : (
+            <View style={{ flex: 1, minHeight: 0 }}>
+              {/* Kartu Mini Info Pakaian */}
+              <View style={styles.productStrip}>
+                <Image
+                  source={{ uri: activeThread.productImage }}
+                  style={styles.stripThumb}
+                  resizeMode="contain"
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.stripTitle} numberOfLines={1}>
+                    {activeThread.productTitle}
+                  </Text>
+                  <Text style={styles.stripPrice}>
+                    {formatProductPrice(activeThread)}
+                  </Text>
+                </View>
+                <View style={styles.stripBadge}>
+                  <Text style={styles.stripBadgeText}>
+                    {activeThread.productTxType}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Daftar Pesan */}
+              <ScrollView
+                ref={messagesScrollRef}
+                style={styles.messagesScroll}
+                contentContainerStyle={styles.messagesContent}
+                showsVerticalScrollIndicator={true}
+              >
+                {activeThread.messages.map((msg) => {
+                  const isMine = msg.sender === 'buyer';
+                  return (
+                    <View
+                      key={msg.id}
+                      style={[
+                        styles.bubbleRow,
+                        isMine ? styles.bubbleRowMine : styles.bubbleRowSeller,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.bubble,
+                          isMine ? styles.bubbleMine : styles.bubbleSeller,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.bubbleText,
+                            isMine
+                              ? styles.bubbleTextMine
+                              : styles.bubbleTextSeller,
+                          ]}
+                        >
+                          {msg.text}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.bubbleTime,
+                            isMine
+                              ? styles.bubbleTimeMine
+                              : styles.bubbleTimeSeller,
+                          ]}
+                        >
+                          {msg.time}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+
+                {isTyping && (
+                  <View style={[styles.bubbleRow, styles.bubbleRowSeller]}>
+                    <View style={[styles.bubble, styles.bubbleSeller]}>
+                      <Text style={styles.typingText}>
+                        {activeThread.seller} sedang mengetik...
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </ScrollView>
+
+              {/* Pertanyaan Cepat */}
+              <View style={styles.quickRow}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6, paddingHorizontal: 14 }}
+                >
+                  {QUICK_REPLIES.map((qr) => (
+                    <TouchableOpacity
+                      key={qr}
+                      style={styles.quickChip}
+                      onPress={() => onSendMessage(activeThread.id, qr)}
+                    >
+                      <Text style={styles.quickChipText}>{qr}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
+              {/* Input Pesan */}
+              <View style={styles.composerRow}>
+                <TextInput
+                  style={styles.composerInput}
+                  value={draft}
+                  onChangeText={setDraft}
+                  placeholder="Tulis pesan untuk pemilik pakaian..."
+                  placeholderTextColor={Colors.inkMuted}
+                  returnKeyType="send"
+                  onSubmitEditing={handleSend}
+                />
+                <TouchableOpacity
+                  style={[
+                    styles.sendBtn,
+                    !draft.trim() && { opacity: 0.45 },
+                  ]}
+                  disabled={!draft.trim()}
+                  onPress={handleSend}
+                >
+                  <Ionicons name="send" size={16} color={Colors.surface} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -295,217 +384,341 @@ export default function ChatOverlay({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(28, 23, 24, 0.42)',
+    backgroundColor: 'rgba(26, 12, 16, 0.52)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
-  safeWrap: {
-    flex: 1,
+  backdropMobile: {
+    padding: 0,
+    justifyContent: 'flex-end',
   },
-  modalContainer: {
-    overflow: 'hidden',
-    backgroundColor: Colors.surface,
-  },
-  webModalSize: {
-    width: '92%',
-    maxWidth: 960,
-    height: '82%',
-    maxHeight: 660,
-    borderRadius: 18,
-  },
-  mobileModalSize: {
+  dialogCard: {
     width: '100%',
+    maxWidth: 520,
+    height: 600,
+    maxHeight: '88%',
+    backgroundColor: Colors.background,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    overflow: 'hidden',
+    shadowColor: '#1E090D',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.22,
+    shadowRadius: 28,
+    elevation: 12,
+  },
+  dialogCardMobile: {
+    maxWidth: '100%',
     height: '100%',
+    maxHeight: '100%',
     borderRadius: 0,
     borderWidth: 0,
   },
-  splitBody: {
-    flex: 1,
+  header: {
     flexDirection: 'row',
-  },
-  listPane: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  webListPane: {
-    flex: 0.42,
-    borderRightWidth: 1,
-    borderRightColor: Colors.hairline,
-  },
-  paneHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
+    backgroundColor: Colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: Colors.hairline,
-    backgroundColor: Colors.surface,
   },
-  paneTitle: { fontFamily: Fonts.serif, fontSize: 19, fontWeight: '700', color: Colors.primary },
-  paneSub: { fontSize: 11.5, color: Colors.inkMuted, marginTop: 1 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerBadgeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  headerSubtitle: {
+    fontSize: 11.5,
+    color: Colors.inkMuted,
+    marginTop: 1,
+  },
+  closeBtn: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(89, 22, 34, 0.2)',
+  },
+  closeBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+
+  // Inbox List
+  listScroll: { flex: 1 },
+  listContent: { padding: 16, gap: 10, flexGrow: 1 },
+  emptyBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+  },
+  emptyIconCircle: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  emptyDesc: {
+    fontSize: 13,
+    lineHeight: 20,
+    color: Colors.inkMuted,
+    textAlign: 'center',
+    marginTop: 6,
+    maxWidth: 340,
+  },
+  emptyCloseCta: {
+    marginTop: 20,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 999,
+  },
+  emptyCloseCtaText: {
+    color: Colors.surface,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   threadCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 11,
-    borderRadius: 11,
-    backgroundColor: Colors.background,
+    gap: 12,
+    backgroundColor: Colors.surface,
+    padding: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: Colors.hairline,
   },
-  threadCardActive: {
-    backgroundColor: Colors.primarySoft,
+  threadCardUnread: {
     borderColor: Colors.primary,
+    backgroundColor: '#FFF8F6',
   },
-  sellerAvatar: {
+  threadThumb: {
+    width: 50,
+    height: 50,
+    borderRadius: 10,
+    backgroundColor: '#FAF7F5',
+  },
+  threadTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  threadSeller: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: Colors.ink,
+    flex: 1,
+  },
+  threadTime: {
+    fontSize: 11,
+    color: Colors.inkMuted,
+  },
+  threadProduct: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginTop: 2,
+  },
+  threadLastMsg: {
+    fontSize: 12,
+    color: Colors.inkMuted,
+    marginTop: 3,
+  },
+  threadLastMsgUnread: {
+    color: Colors.ink,
+    fontWeight: '700',
+  },
+  unreadDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: Colors.primary,
+  },
+
+  // Active Chat Thread
+  productStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFDFB',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairline,
+  },
+  stripThumb: {
     width: 40,
     height: 40,
-    borderRadius: 11,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: '#FAF7F5',
   },
-  sellerAvatarText: { fontFamily: Fonts.serif, fontSize: 17, fontWeight: '700', color: Colors.surface },
-  threadTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  threadSeller: { fontSize: 13, fontWeight: '700', color: Colors.ink },
-  threadTime: { fontSize: 10.5, color: Colors.inkMuted },
-  threadProduct: { fontSize: 11, fontWeight: '600', color: Colors.primary, marginTop: 1 },
-  threadPreview: { fontSize: 11.5, color: Colors.inkMuted, marginTop: 2 },
-  unreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: Colors.primary },
-  chatPane: {
-    flex: 1,
-    backgroundColor: Colors.surface,
+  stripTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.ink,
   },
-  emptyConversation: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 10,
+  stripPrice: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
+    marginTop: 1,
   },
-  emptyChatText: { fontSize: 13.5, color: Colors.inkMuted, textAlign: 'center' },
-  chatHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-  },
-  backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
+  stripBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
     backgroundColor: Colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  sellerAvatarSmall: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  stripBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: Colors.primary,
   },
-  sellerAvatarTextSmall: { fontFamily: Fonts.serif, fontSize: 15, fontWeight: '700', color: Colors.surface },
-  chatSellerName: { fontSize: 14, fontWeight: '700', color: Colors.ink },
-  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
-  onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#2E7D4F' },
-  onlineText: { fontSize: 11, color: Colors.inkMuted },
-  closeIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  productContextBar: {
+  messagesScroll: { flex: 1 },
+  messagesContent: { padding: 14, gap: 10 },
+  bubbleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    backgroundColor: Colors.primarySoft,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.hairline,
+    width: '100%',
   },
-  contextImg: {
-    width: 40,
-    height: 44,
-    borderRadius: 6,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
+  bubbleRowMine: {
+    justifyContent: 'flex-end',
   },
-  contextLabel: { fontSize: 9.5, letterSpacing: 1, fontWeight: '700', color: Colors.inkMuted },
-  contextTitle: { fontSize: 12.5, fontWeight: '700', color: Colors.ink },
-  contextPrice: { fontSize: 12, fontWeight: '800', color: Colors.primary },
-  bubbleRow: { flexDirection: 'row', width: '100%' },
-  bubbleRowRight: { justifyContent: 'flex-end' },
-  bubbleRowLeft: { justifyContent: 'flex-start' },
+  bubbleRowSeller: {
+    justifyContent: 'flex-start',
+  },
   bubble: {
     maxWidth: '78%',
     paddingHorizontal: 13,
     paddingVertical: 9,
-    borderRadius: 13,
+    borderRadius: 15,
   },
-  buyerBubble: {
+  bubbleMine: {
     backgroundColor: Colors.primary,
     borderBottomRightRadius: 4,
   },
-  sellerBubble: {
+  bubbleSeller: {
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.hairline,
     borderBottomLeftRadius: 4,
   },
-  bubbleText: { fontSize: 13.5, color: Colors.ink, lineHeight: 19 },
-  bubbleTime: { fontSize: 10, color: Colors.inkMuted, alignSelf: 'flex-end', marginTop: 4 },
-  typingIndicator: { fontSize: 12, fontStyle: 'italic', color: Colors.inkMuted },
-  quickStrip: {
+  bubbleText: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  bubbleTextMine: {
+    color: Colors.surface,
+  },
+  bubbleTextSeller: {
+    color: Colors.ink,
+  },
+  bubbleTime: {
+    fontSize: 10,
+    marginTop: 4,
+    alignSelf: 'flex-end',
+  },
+  bubbleTimeMine: {
+    color: 'rgba(255,255,255,0.75)',
+  },
+  bubbleTimeSeller: {
+    color: Colors.inkMuted,
+  },
+  typingText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    color: Colors.inkMuted,
+  },
+  quickRow: {
     paddingVertical: 8,
-    backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
+    backgroundColor: Colors.background,
   },
   quickChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.hairline,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  quickChipText: { fontSize: 11.5, fontWeight: '600', color: Colors.primary },
-  inputBar: {
+  quickChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Colors.primary,
+  },
+  composerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
   },
-  textInput: {
+  composerInput: {
     flex: 1,
     backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.hairline,
-    borderRadius: 10,
-    paddingHorizontal: 13,
+    borderRadius: 999,
+    paddingHorizontal: 15,
     paddingVertical: 9,
-    fontSize: 13.5,
+    fontSize: 13,
     color: Colors.ink,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
