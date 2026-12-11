@@ -26,6 +26,9 @@ import { Product } from '../types/rewear';
 
 const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
+const GOLD = '#DDA15E';
+const CREAM = '#FAF6F2';
+
 interface AnimatedCardProps {
   item: Product;
   index: number;
@@ -182,37 +185,6 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
   );
 };
 
-/** Ilustrasi Lengkung Lemari Kurasi bergaya minimalis geometris */
-const WardrobeArchIllustration: React.FC = () => (
-  <View style={styles.archOuterFrame}>
-    <View style={styles.archInnerBody}>
-      {/* Pintu kiri lemari */}
-      <View style={styles.archDoorPanel}>
-        <View style={styles.archDoorInnerBorder}>
-          <View style={styles.archDoorDiamond} />
-        </View>
-        <View style={styles.archDoorKnob} />
-      </View>
-
-      {/* Pilar tengah / gantungan */}
-      <View style={styles.archCenterStrip}>
-        <View style={styles.hangerHook} />
-        <View style={styles.hangerBar} />
-        <View style={styles.archCenterArchCut} />
-        <View style={styles.archCenterLattice} />
-      </View>
-
-      {/* Pintu kanan lemari */}
-      <View style={styles.archDoorPanel}>
-        <View style={styles.archDoorInnerBorder}>
-          <View style={styles.archDoorDiamond} />
-        </View>
-        <View style={[styles.archDoorKnob, { alignSelf: 'flex-start', marginLeft: 8 }]} />
-      </View>
-    </View>
-  </View>
-);
-
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const {
     products,
@@ -262,25 +234,58 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   );
 
   const cardWidthPercent = numColumns === 3 ? '31.8%' : '48.2%';
-  const diamondCount = isWide ? 44 : 18;
 
-  const renderEditorialHero = () => (
-    <View style={[styles.editorialHeroWrap, !isWide && styles.editorialHeroWrapMobile]}>
-      <View style={[styles.editorialHeroContainer, !isWide && { paddingHorizontal: 18 }]}>
-        {/* Bagian Atas: Teks Kiri + Ilustrasi Lengkung Kanan */}
-        <View style={[styles.heroTopSplit, !isWide && { flexDirection: 'column', gap: 22 }]}>
-          <View style={styles.heroLeftCol}>
-            <Text style={styles.heroKicker}>PLATFORM PRELOVED FASHION</Text>
+  const heroModes = [
+    {
+      key: 'Jual' as const,
+      title: 'Beli Preloved',
+      desc: 'Pakaian pilihan dengan harga bersahabat.',
+      icon: 'pricetag-outline' as const,
+      color: Colors.badgeJual,
+    },
+    {
+      key: 'Tukar' as const,
+      title: 'Tukar Gaya',
+      desc: 'Barter pakaian dengan sesama anggota.',
+      icon: 'swap-horizontal-outline' as const,
+      color: Colors.badgeTukar,
+    },
+    {
+      key: 'Donasi' as const,
+      title: 'Donasi',
+      desc: 'Salurkan pakaian layak pakai ke yang membutuhkan.',
+      icon: 'heart-outline' as const,
+      color: Colors.badgeDonasi,
+    },
+  ];
 
-            <Text style={[styles.heroMainHeading, !isWide && { fontSize: 32, lineHeight: 38 }]}>
-              <Text style={styles.heroHeadingLight}>ReWear </Text>
-              <Text style={styles.heroHeadingGold}>Preloved</Text>
+  const handlePickMode = (mode: 'Jual' | 'Tukar' | 'Donasi') => {
+    setModeFilter(mode);
+    scrollToCatalog();
+  };
+
+  const renderWelcomeHero = () => (
+    <View style={[styles.heroWrap, !isWide && styles.heroWrapMobile]}>
+      {/* Banner sambutan */}
+      <View style={[styles.heroBanner, !isWide && styles.heroBannerMobile]}>
+        <View style={styles.heroCircleA} pointerEvents="none" />
+        <View style={styles.heroCircleB} pointerEvents="none" />
+
+        <View style={[styles.heroBannerInner, !isWide && { flexDirection: 'column' }]}>
+          <View style={styles.heroTextCol}>
+            <View style={styles.heroPill}>
+              <Ionicons name="leaf-outline" size={13} color={GOLD} />
+              <Text style={styles.heroPillText}>FASHION BERKELANJUTAN</Text>
+            </View>
+
+            <Text style={[styles.heroHeading, !isWide && { fontSize: 30, lineHeight: 37 }]}>
+              Pakaian lama,{'\n'}
+              <Text style={styles.heroHeadingGold}>cerita baru.</Text>
             </Text>
 
-            <Text style={[styles.heroLeadText, !isWide && { fontSize: 13.5, lineHeight: 21 }]}>
-              Beri kehidupan kedua pada pakaian berkualitas dari lemari sesama anggota. Beli
-              koleksi preloved pilihan, ajukan tukar gaya, atau salurkan donasi langsung ke yang
-              membutuhkan.
+            <Text style={[styles.heroLead, !isWide && { fontSize: 13.5, lineHeight: 21 }]}>
+              Selamat datang di ReWear. Temukan pakaian preloved berkualitas, tukar gaya dengan
+              sesama anggota, atau donasikan lemarimu supaya dipakai kembali.
             </Text>
 
             <View style={styles.heroButtonsRow}>
@@ -289,7 +294,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                 activeOpacity={0.88}
                 onPress={scrollToCatalog}
               >
-                <Text style={styles.heroBtnPrimaryText}>Jelajahi katalog</Text>
+                <Text style={styles.heroBtnPrimaryText}>Jelajahi koleksi</Text>
+                <Ionicons name="arrow-down" size={15} color={Colors.primary} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -300,76 +306,75 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                   navigation.navigate('Sell');
                 }}
               >
+                <Ionicons name="add-circle-outline" size={16} color={CREAM} />
                 <Text style={styles.heroBtnOutlineText}>Unggah pakaian</Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.heroFeatureTagsRow}>
-              {['Jual Preloved', 'Tukar Gaya', 'Donasi Pakaian', 'Kurasi Lokal'].map((label) => (
-                <View key={label} style={styles.heroFeatureTag}>
-                  <View style={styles.smallGoldDiamond} />
-                  <Text style={styles.heroFeatureTagText}>{label}</Text>
+            <View style={styles.heroStatsRow}>
+              <View style={styles.heroStat}>
+                <Text style={styles.heroStatNumber}>{products.length}</Text>
+                <Text style={styles.heroStatLabel}>pakaian tersedia</Text>
+              </View>
+              <View style={styles.heroStatDivider} />
+              <View style={styles.heroStat}>
+                <Text style={styles.heroStatNumber}>3</Text>
+                <Text style={styles.heroStatLabel}>cara bertransaksi</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Ilustrasi: label gantung pakaian (hang tag) */}
+          {isWide && (
+            <View style={styles.tagStack}>
+              {heroModes.map((m, i) => (
+                <View
+                  key={m.key}
+                  style={[
+                    styles.hangTag,
+                    {
+                      transform: [{ rotate: ['-5deg', '3deg', '-2deg'][i] }],
+                      marginLeft: [0, 46, 14][i],
+                      marginTop: i === 0 ? 0 : -6,
+                    },
+                  ]}
+                >
+                  <View style={styles.hangTagHole} />
+                  <View style={[styles.hangTagIcon, { backgroundColor: m.color }]}>
+                    <Ionicons name={m.icon} size={17} color={Colors.surface} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.hangTagTitle}>{m.title}</Text>
+                    <Text style={styles.hangTagSub} numberOfLines={1}>
+                      {m.key === 'Jual' ? 'Rp • harga jelas' : m.key === 'Tukar' ? 'Barter • gratis' : 'Gratis • berbagi'}
+                    </Text>
+                  </View>
                 </View>
               ))}
             </View>
-          </View>
-
-          {isWide ? (
-            <View style={styles.heroRightIllustration}>
-              <WardrobeArchIllustration />
-            </View>
-          ) : (
-            <View style={styles.heroIllustrationMobile}>
-              <WardrobeArchIllustration />
-            </View>
           )}
         </View>
+      </View>
 
-        {/* Pembatas Berlian Horizontal */}
-        <View style={styles.diamondDividerRow} pointerEvents="none">
-          {Array.from({ length: diamondCount }).map((_, idx) => (
-            <View key={idx} style={styles.dividerDiamond} />
-          ))}
-        </View>
-
-        {/* Panduan 3 Langkah: Pilih · Ajukan · Terima */}
-        <View style={[styles.stepsGrid, !isWide && { flexDirection: 'column', gap: 16 }]}>
-          <View style={styles.stepItem}>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepBadgeNumber}>1</Text>
+      {/* Pilih caramu: kartu mode, langsung memfilter katalog */}
+      <View style={[styles.modeCardsRow, !isWide && { flexDirection: 'column', gap: 10 }]}>
+        {heroModes.map((m) => (
+          <TouchableOpacity
+            key={m.key}
+            style={styles.modeCard}
+            activeOpacity={0.88}
+            onPress={() => handlePickMode(m.key)}
+          >
+            <View style={[styles.modeCardIcon, { backgroundColor: m.color }]}>
+              <Ionicons name={m.icon} size={18} color={Colors.surface} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Pilih</Text>
-              <Text style={styles.stepDesc}>
-                Telusuri pakaian preloved untuk dibeli, ditukar, atau diterima sebagai donasi.
-              </Text>
+              <Text style={styles.modeCardTitle}>{m.title}</Text>
+              <Text style={styles.modeCardDesc}>{m.desc}</Text>
             </View>
-          </View>
-
-          <View style={styles.stepItem}>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepBadgeNumber}>2</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Ajukan</Text>
-              <Text style={styles.stepDesc}>
-                Selesaikan pesanan, ajukan penawaran tukar, atau kirim pesan ke pemilik pakaian.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.stepItem}>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepBadgeNumber}>3</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Terima</Text>
-              <Text style={styles.stepDesc}>
-                Konfirmasi pengiriman atau titik temu, lalu beri pakaian kesempatan kedua.
-              </Text>
-            </View>
-          </View>
-        </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
+          </TouchableOpacity>
+        ))}
       </View>
     </View>
   );
@@ -404,8 +409,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           contentContainerStyle={{ paddingBottom: 64 }}
           showsVerticalScrollIndicator={true}
         >
-          {/* Full-bleed Dark Editorial Hero Section */}
-          {renderEditorialHero()}
+          {/* Banner sambutan */}
+          {renderWelcomeHero()}
 
           {/* Catalog Section */}
           <View
@@ -560,7 +565,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   // MOBILE LAYOUT
   const renderMobileHeader = () => (
     <View>
-      {renderEditorialHero()}
+      {renderWelcomeHero()}
 
       {flash && (
         <View
@@ -714,268 +719,188 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
 
-  // Dark Editorial Hero (Inspired by Peuneujeut Indatu, adapted for ReWear)
-  editorialHeroWrap: {
-    width: '100%',
-    backgroundColor: '#221115',
-    paddingTop: 112,
-    paddingBottom: 38,
-    marginBottom: 30,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(221, 161, 94, 0.18)',
-  },
-  editorialHeroWrapMobile: {
-    paddingTop: 24,
-    paddingBottom: 24,
-    marginBottom: 10,
-  },
-  editorialHeroContainer: {
+  // Hero sambutan ReWear
+  heroWrap: {
     width: '100%',
     maxWidth: 1180,
     alignSelf: 'center',
     paddingHorizontal: 32,
+    paddingTop: 28,
+    marginBottom: 30,
   },
-  heroTopSplit: {
+  heroWrapMobile: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    marginBottom: 14,
+  },
+  heroBanner: {
+    backgroundColor: Colors.primary,
+    borderRadius: 26,
+    overflow: 'hidden',
+    paddingVertical: 44,
+    paddingHorizontal: 48,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 6,
+  },
+  heroBannerMobile: {
+    borderRadius: 22,
+    paddingVertical: 26,
+    paddingHorizontal: 20,
+  },
+  heroCircleA: {
+    position: 'absolute',
+    top: -90,
+    right: -60,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(221, 161, 94, 0.14)',
+  },
+  heroCircleB: {
+    position: 'absolute',
+    bottom: -110,
+    left: -70,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(250, 246, 242, 0.06)',
+  },
+  heroBannerInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 36,
+    gap: 30,
   },
-  heroLeftCol: {
-    flex: 1,
-    maxWidth: 620,
+  heroTextCol: { flex: 1, maxWidth: 560 },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: 'rgba(221, 161, 94, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(221, 161, 94, 0.4)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 20,
+    marginBottom: 16,
   },
-  heroKicker: {
-    fontSize: 11,
+  heroPillText: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.6, color: GOLD },
+  heroHeading: {
+    fontFamily: Fonts.serif,
+    fontSize: 44,
+    lineHeight: 52,
     fontWeight: '700',
-    letterSpacing: 2.2,
-    color: '#DDA15E',
-    marginBottom: 10,
+    color: CREAM,
+    letterSpacing: -0.4,
   },
-  heroMainHeading: {
-    fontSize: 48,
-    fontWeight: '800',
-    lineHeight: 56,
-    letterSpacing: -0.6,
-  },
-  heroHeadingLight: {
-    color: '#FAF6F2',
-  },
-  heroHeadingGold: {
-    color: '#DDA15E',
-  },
-  heroLeadText: {
+  heroHeadingGold: { color: GOLD },
+  heroLead: {
     fontSize: 15,
     lineHeight: 24,
-    color: '#D6C8C4',
-    marginTop: 16,
-    maxWidth: 540,
+    color: 'rgba(250, 246, 242, 0.82)',
+    marginTop: 14,
+    maxWidth: 500,
   },
-  heroButtonsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 26,
-  },
+  heroButtonsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 24 },
   heroBtnPrimary: {
-    backgroundColor: '#DDA15E',
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 8,
-  },
-  heroBtnPrimaryText: {
-    color: '#221115',
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  heroBtnOutline: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(250, 246, 242, 0.22)',
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 8,
-  },
-  heroBtnOutlineText: {
-    color: '#FAF6F2',
-    fontSize: 13.5,
-    fontWeight: '600',
-  },
-  heroFeatureTagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 18,
-    marginTop: 24,
-  },
-  heroFeatureTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    backgroundColor: GOLD,
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    borderRadius: 12,
   },
-  smallGoldDiamond: {
-    width: 6,
-    height: 6,
-    backgroundColor: '#DDA15E',
-    transform: [{ rotate: '45deg' }],
-  },
-  heroFeatureTagText: {
-    fontSize: 12.5,
-    color: '#B8A6A1',
-    fontWeight: '500',
-  },
-
-  // Minimalist Arch Wardrobe Illustration
-  heroRightIllustration: {
-    paddingRight: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroIllustrationMobile: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ scale: 0.78 }],
-    marginVertical: -30,
-  },
-  archOuterFrame: {
-    width: 226,
-    height: 274,
-    borderTopLeftRadius: 113,
-    borderTopRightRadius: 113,
-    borderWidth: 2.5,
-    borderColor: '#DDA15E',
-    padding: 8,
-    backgroundColor: '#2A1419',
-  },
-  archInnerBody: {
-    flex: 1,
-    borderTopLeftRadius: 104,
-    borderTopRightRadius: 104,
-    backgroundColor: '#4E262E',
-    overflow: 'hidden',
+  heroBtnPrimaryText: { color: Colors.primary, fontSize: 13.5, fontWeight: '800' },
+  heroBtnOutline: {
     flexDirection: 'row',
-  },
-  archDoorPanel: {
-    flex: 1,
-    paddingTop: 58,
-    paddingHorizontal: 10,
-    paddingBottom: 14,
-    justifyContent: 'space-between',
-  },
-  archDoorInnerBorder: {
-    height: 112,
-    borderWidth: 1.5,
-    borderColor: '#C58B49',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(250, 246, 242, 0.35)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    borderRadius: 12,
   },
-  archDoorDiamond: {
-    width: 28,
-    height: 28,
-    borderWidth: 3.5,
-    borderColor: '#DDA15E',
-    transform: [{ rotate: '45deg' }],
-  },
-  archDoorKnob: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#DDA15E',
-    alignSelf: 'flex-end',
-    marginRight: 8,
-    marginBottom: 42,
-  },
-  archCenterStrip: {
-    width: 34,
-    height: '100%',
-    backgroundColor: '#E5C697',
+  heroBtnOutlineText: { color: CREAM, fontSize: 13.5, fontWeight: '600' },
+  heroStatsRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 26 },
+  heroStat: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
+  heroStatNumber: { fontFamily: Fonts.serif, fontSize: 22, fontWeight: '700', color: GOLD },
+  heroStatLabel: { fontSize: 12, color: 'rgba(250, 246, 242, 0.7)' },
+  heroStatDivider: { width: 1, height: 22, backgroundColor: 'rgba(250, 246, 242, 0.2)' },
+
+  // Label gantung pakaian
+  tagStack: { width: 270, paddingRight: 10 },
+  hangTag: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    gap: 11,
+    backgroundColor: '#FAF6F2',
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingLeft: 26,
+    paddingRight: 14,
+    width: 224,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    elevation: 5,
   },
-  hangerHook: {
+  hangTagHole: {
+    position: 'absolute',
+    left: 9,
+    top: '50%',
+    marginTop: -5,
     width: 10,
     height: 10,
     borderRadius: 5,
+    backgroundColor: Colors.primary,
     borderWidth: 2,
-    borderColor: '#4E262E',
-    marginBottom: -2,
+    borderColor: GOLD,
   },
-  hangerBar: {
-    width: 22,
-    height: 2.5,
-    backgroundColor: '#4E262E',
-    marginBottom: 120,
-  },
-  archCenterArchCut: {
-    width: 26,
-    height: 14,
-    borderTopLeftRadius: 13,
-    borderTopRightRadius: 13,
-    backgroundColor: '#4E262E',
-    marginBottom: 8,
-  },
-  archCenterLattice: {
-    width: 26,
-    height: 36,
-    backgroundColor: '#7A493A',
-    borderTopWidth: 2,
-    borderColor: '#DDA15E',
-  },
-
-  // Horizontal Diamond Divider
-  diamondDividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 34,
-    marginBottom: 26,
-    overflow: 'hidden',
-  },
-  dividerDiamond: {
-    width: 7,
-    height: 7,
-    backgroundColor: '#DDA15E',
-    transform: [{ rotate: '45deg' }],
-  },
-
-  // 3-Step Guide
-  stepsGrid: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 28,
-  },
-  stepItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 13,
-  },
-  stepBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#8C5828',
+  hangTagIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
   },
-  stepBadgeNumber: {
-    color: '#FAF6F2',
-    fontSize: 13,
-    fontWeight: '800',
+  hangTagTitle: { fontFamily: Fonts.serif, fontSize: 14, fontWeight: '700', color: Colors.ink },
+  hangTagSub: { fontSize: 11, color: Colors.inkMuted, marginTop: 1 },
+
+  // Kartu pilih mode
+  modeCardsRow: { flexDirection: 'row', gap: 16, marginTop: 18 },
+  modeCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    borderRadius: 16,
+    padding: 15,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  stepTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FAF6F2',
-    marginBottom: 4,
+  modeCardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stepDesc: {
-    fontSize: 12.5,
-    lineHeight: 19,
-    color: '#B8A6A1',
-  },
+  modeCardTitle: { fontFamily: Fonts.serif, fontSize: 14.5, fontWeight: '700', color: Colors.ink },
+  modeCardDesc: { fontSize: 11.5, lineHeight: 16, color: Colors.inkMuted, marginTop: 2 },
 
   // Web Catalog Workspace
   webWorkspace: {
