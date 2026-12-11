@@ -314,8 +314,12 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             </View>
           </View>
 
-          {isWide && (
+          {isWide ? (
             <View style={styles.heroRightIllustration}>
+              <WardrobeArchIllustration />
+            </View>
+          ) : (
+            <View style={styles.heroIllustrationMobile}>
               <WardrobeArchIllustration />
             </View>
           )}
@@ -826,6 +830,12 @@ const styles = StyleSheet.create({
     paddingRight: 24,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  heroIllustrationMobile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ scale: 0.78 }],
+    marginVertical: -30,
   },
   archOuterFrame: {
     width: 226,
