@@ -52,8 +52,8 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
     entrance.setValue(0);
     Animated.timing(entrance, {
       toValue: 1,
-      duration: 420,
-      delay: Math.min(index, 8) * 55,
+      duration: 380,
+      delay: Math.min(index, 8) * 45,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: Platform.OS !== 'web',
     }).start();
@@ -62,8 +62,8 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
   const handleScale = (toValue: number) => {
     Animated.spring(hoverScale, {
       toValue,
-      friction: 7,
-      tension: 140,
+      friction: 8,
+      tension: 150,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
@@ -82,12 +82,7 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
 
   const translateY = entrance.interpolate({
     inputRange: [0, 1],
-    outputRange: [18, 0],
-  });
-
-  const entranceScale = entrance.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.96, 1],
+    outputRange: [14, 0],
   });
 
   return (
@@ -97,10 +92,7 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
         {
           width: cardWidthPercent as any,
           opacity: entrance,
-          transform: [
-            { translateY },
-            { scale: Animated.multiply(entranceScale, hoverScale) },
-          ],
+          transform: [{ translateY }, { scale: hoverScale }],
         },
       ]}
     >
@@ -110,7 +102,7 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
         onPressOut={() => handleScale(1)}
         {...(Platform.OS === 'web'
           ? {
-              onHoverIn: () => handleScale(1.018),
+              onHoverIn: () => handleScale(1.015),
               onHoverOut: () => handleScale(1),
             }
           : {})}
@@ -212,16 +204,9 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const [modeFilter, setModeFilter] = useState<'Semua' | 'Jual' | 'Tukar' | 'Donasi'>('Semua');
   const [refreshing, setRefreshing] = useState(false);
 
-  const heroAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(heroAnim, {
-      toValue: 1,
-      duration: 520,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, []);
+  const webScrollRef = useRef<any>(null);
+  const mobileListRef = useRef<any>(null);
+  const [catalogY, setCatalogY] = useState<number>(480);
 
   const handleSelectCategory = async (cat: string) => {
     setSelectedCat(cat);
@@ -234,98 +219,218 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     setRefreshing(false);
   };
 
+  const scrollToCatalog = () => {
+    if (isWide) {
+      webScrollRef.current?.scrollTo({ y: catalogY, animated: true });
+    } else {
+      mobileListRef.current?.scrollToOffset({ offset: catalogY, animated: true });
+    }
+  };
+
+  const handleQuickModeSelect = (targetMode: 'Jual' | 'Tukar' | 'Donasi') => {
+    setModeFilter((prev) => (prev === targetMode ? 'Semua' : targetMode));
+    scrollToCatalog();
+  };
+
   const visibleProducts = products.filter(
     (p) => modeFilter === 'Semua' || p.txType === modeFilter
   );
 
-  const jualCount = products.filter((p) => p.txType === 'Jual').length;
-  const tukarCount = products.filter((p) => p.txType === 'Tukar').length;
-  const donasiCount = products.filter((p) => p.txType === 'Donasi').length;
-
   const firstName = currentUser?.fullName?.split(' ')[0];
   const cardWidthPercent = numColumns === 3 ? '31.8%' : '48.2%';
+  const featuredLooks = products.slice(0, 2);
 
-  const heroTranslateY = heroAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [14, 0],
-  });
+  const renderBoutiqueHero = () => (
+    <View style={[styles.heroOuterWrap, !isWide && styles.heroOuterWrapMobile]}>
+      <View style={[styles.heroCard, !isWide && styles.heroCardMobile]}>
+        {/* Dekorasi lingkaran lembut di sudut */}
+        <View style={styles.heroBlobRight} pointerEvents="none" />
+        <View style={styles.heroBlobLeft} pointerEvents="none" />
 
-  const renderWelcomeHero = () => (
-    <Animated.View
-      style={{
-        opacity: heroAnim,
-        transform: [{ translateY: heroTranslateY }],
-        marginBottom: isWide ? 22 : 14,
-        marginHorizontal: isWide ? 0 : 16,
-        marginTop: isWide ? 0 : 10,
-      }}
-    >
-      <GlassView variant="white" intensity={85} style={[styles.heroBanner, !isWide && styles.heroBannerMobile]}>
-        <View style={styles.heroDecorCircle} pointerEvents="none" />
-
-        <View style={[styles.heroInnerRow, !isWide && { flexDirection: 'column', gap: 14 }]}>
-          <View style={{ flex: 1 }}>
-            <View style={styles.heroEyebrowBadge}>
+        <View style={[styles.heroContentRow, !isWide && { flexDirection: 'column', gap: 18 }]}>
+          {/* Kolom Kiri: Sapaan santai ala toko baju preloved */}
+          <View style={styles.heroTextCol}>
+            <View style={styles.heroPillBadge}>
               <Ionicons name="sparkles-outline" size={12} color={Colors.primary} />
-              <Text style={styles.heroEyebrowText}>RUANG KURASI CIRCULAR FASHION</Text>
+              <Text style={styles.heroPillText}>
+                {firstName
+                  ? `HAI ${firstName.toUpperCase()}, YUK BERBURU OUTFIT!`
+                  : 'PRELOVED & THRIFT CLOSET'}
+              </Text>
             </View>
 
-            <Text style={[styles.heroTitle, !isWide && { fontSize: 21, lineHeight: 28 }]}>
-              {firstName
-                ? `Selamat Datang, ${firstName}`
-                : 'Selamat Datang di ReWear'}
+            <Text style={[styles.heroHeadline, !isWide && { fontSize: 28, lineHeight: 35 }]}>
+              Lemari baru,{'\n'}
+              <Text style={styles.heroHeadlineAccent}>nggak harus beli baru.</Text>
             </Text>
 
-            <Text style={[styles.heroDesc, !isWide && { fontSize: 12.5, lineHeight: 19 }]}>
-              Beri kehidupan kedua pada setiap helai pakaian berkualitas. Temukan koleksi{' '}
-              <Text style={styles.heroDescHighlight}>preloved</Text> terkurasi, ajukan{' '}
-              <Text style={styles.heroDescHighlight}>tukar gaya</Text> sesama anggota, atau
-              berbagi lewat program <Text style={styles.heroDescHighlight}>donasi</Text>.
+            <Text style={[styles.heroSubcopy, !isWide && { fontSize: 13.5, lineHeight: 20 }]}>
+              Temukan baju preloved kece dari lemari teman-teman ReWear. Bisa langsung angkut,
+              tukeran outfit biar nggak bosen, atau berbagi lewat donasi baju layak pakai.
             </Text>
 
-            <View style={styles.heroCtaRow}>
+            <View style={styles.heroActionRow}>
               <TouchableOpacity
-                style={styles.heroPrimaryCta}
+                style={styles.primaryShopBtn}
                 activeOpacity={0.88}
+                onPress={scrollToCatalog}
+              >
+                <Text style={styles.primaryShopBtnText}>Lihat Koleksi</Text>
+                <Ionicons name="arrow-down-outline" size={15} color={Colors.surface} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.secondaryShopBtn}
+                activeOpacity={0.85}
                 onPress={() => {
                   startEditing(null);
                   navigation.navigate('Sell');
                 }}
               >
-                <Ionicons name="add-circle-outline" size={16} color={Colors.surface} />
-                <Text style={styles.heroPrimaryCtaText}>Unggah Koleksi</Text>
+                <Ionicons name="add-circle-outline" size={16} color={Colors.primary} />
+                <Text style={styles.secondaryShopBtnText}>Titip / Unggah Baju</Text>
               </TouchableOpacity>
+            </View>
 
-              <TouchableOpacity
-                style={styles.heroSecondaryCta}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('Explore')}
-              >
-                <Ionicons name="compass-outline" size={16} color={Colors.primary} />
-                <Text style={styles.heroSecondaryCtaText}>Eksplorasi Gaya</Text>
-              </TouchableOpacity>
+            <View style={styles.heroMiniStats}>
+              <View style={styles.miniStatChip}>
+                <View style={styles.greenLiveDot} />
+                <Text style={styles.miniStatText}>
+                  <Text style={styles.miniStatBold}>{products.length} outfit</Text> siap angkut
+                </Text>
+              </View>
+              <Text style={styles.miniStatDot}>•</Text>
+              <Text style={styles.miniStatText}>Bisa Nego & Barter</Text>
             </View>
           </View>
 
-          <View style={[styles.heroStatsPanel, !isWide && styles.heroStatsPanelMobile]}>
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatValue}>{products.length}</Text>
-              <Text style={styles.heroStatLabel}>Koleksi Aktif</Text>
+          {/* Kolom Kanan (Web): Kartu Lookbook Pilihan dari Rak */}
+          {isWide && (
+            <View style={styles.lookbookCol}>
+              {featuredLooks.length > 0 ? (
+                <View style={styles.lookbookStack}>
+                  {featuredLooks.map((item, idx) => (
+                    <TouchableOpacity
+                      key={item.id}
+                      activeOpacity={0.9}
+                      onPress={() => navigation.navigate('Detail', { product: item })}
+                      style={[
+                        styles.lookbookCard,
+                        idx === 0
+                          ? { transform: [{ rotate: '-2.5deg' }], zIndex: 2 }
+                          : {
+                              transform: [{ rotate: '3deg' }],
+                              marginTop: 22,
+                              marginLeft: -16,
+                              zIndex: 1,
+                            },
+                      ]}
+                    >
+                      <View style={styles.lookbookImgWrap}>
+                        <Image
+                          source={{ uri: item.image }}
+                          style={styles.lookbookImg}
+                          resizeMode="contain"
+                        />
+                        <View
+                          style={[
+                            styles.lookbookTag,
+                            {
+                              backgroundColor:
+                                item.txType === 'Tukar'
+                                  ? Colors.badgeTukar
+                                  : item.txType === 'Donasi'
+                                  ? Colors.badgeDonasi
+                                  : Colors.primary,
+                            },
+                          ]}
+                        >
+                          <Text style={styles.lookbookTagText}>
+                            {item.txType === 'Jual'
+                              ? `Rp${item.price.toLocaleString('id-ID')}`
+                              : item.txType}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={styles.lookbookTitle} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                      <Text style={styles.lookbookMeta} numberOfLines={1}>
+                        Size {item.size} · {item.seller}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.lookbookPlaceholder}>
+                  <Ionicons name="shirt-outline" size={34} color={Colors.primary} />
+                  <Text style={styles.lookbookPlaceholderText}>Kurasi Lemari Harian</Text>
+                </View>
+              )}
             </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatValue}>{tukarCount}</Text>
-              <Text style={styles.heroStatLabel}>Siap Tukar</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatValue}>{donasiCount}</Text>
-              <Text style={styles.heroStatLabel}>Donasi ({jualCount} Jual)</Text>
-            </View>
-          </View>
+          )}
         </View>
-      </GlassView>
-    </Animated.View>
+      </View>
+
+      {/* 3 Kartu Mode Santai (Klik untuk langsung filter katalog) */}
+      {isWide && (
+        <View style={styles.quickModeGrid}>
+          <TouchableOpacity
+            activeOpacity={0.86}
+            onPress={() => handleQuickModeSelect('Jual')}
+            style={[
+              styles.quickModeCard,
+              modeFilter === 'Jual' && styles.quickModeCardActive,
+            ]}
+          >
+            <View style={[styles.quickModeIconBox, { backgroundColor: Colors.primary }]}>
+              <Ionicons name="pricetag-outline" size={17} color={Colors.surface} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.quickModeTitle}>Thrifting / Beli</Text>
+              <Text style={styles.quickModeSub}>Outfit kece dengan harga ramah kantong.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.86}
+            onPress={() => handleQuickModeSelect('Tukar')}
+            style={[
+              styles.quickModeCard,
+              modeFilter === 'Tukar' && styles.quickModeCardActive,
+            ]}
+          >
+            <View style={[styles.quickModeIconBox, { backgroundColor: Colors.badgeTukar }]}>
+              <Ionicons name="swap-horizontal-outline" size={17} color={Colors.surface} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.quickModeTitle}>Tukar Koleksi</Text>
+              <Text style={styles.quickModeSub}>Bosen sama isi lemari? Barter aja!</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.86}
+            onPress={() => handleQuickModeSelect('Donasi')}
+            style={[
+              styles.quickModeCard,
+              modeFilter === 'Donasi' && styles.quickModeCardActive,
+            ]}
+          >
+            <View style={[styles.quickModeIconBox, { backgroundColor: Colors.badgeDonasi }]}>
+              <Ionicons name="heart-outline" size={17} color={Colors.surface} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.quickModeTitle}>Berbagi / Donasi</Text>
+              <Text style={styles.quickModeSub}>Baju gratis buat yang lagi butuh.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
   );
 
   const renderCard = ({ item, index }: { item: Product; index: number }) => (
@@ -340,8 +445,182 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     />
   );
 
+  // Susun baris kartu untuk Web ScrollView
+  const webProductRows: Product[][] = [];
+  for (let i = 0; i < visibleProducts.length; i += numColumns) {
+    webProductRows.push(visibleProducts.slice(i, i + numColumns));
+  }
+
+  // WEB LAYOUT
+  if (isWide) {
+    return (
+      <SmoothView style={styles.container}>
+        <WebNavbar navigation={navigation} activeRoute="Home" />
+
+        <ScrollView
+          ref={webScrollRef}
+          style={{ flex: 1, minHeight: 0, overflowY: 'auto' } as any}
+          contentContainerStyle={{ paddingTop: 100, paddingBottom: 64 }}
+          showsVerticalScrollIndicator={true}
+        >
+          {/* Boutique Welcome Hero */}
+          {renderBoutiqueHero()}
+
+          {/* Catalog Workspace */}
+          <View
+            onLayout={(e) => setCatalogY(e.nativeEvent.layout.y - 84)}
+            style={styles.webWorkspace}
+          >
+            {/* Left Frosted Glass Sidebar */}
+            <View style={styles.webSidebar}>
+              <TouchableOpacity
+                style={styles.sidebarUploadBtn}
+                activeOpacity={0.88}
+                onPress={() => {
+                  startEditing(null);
+                  navigation.navigate('Sell');
+                }}
+              >
+                <Ionicons name="add-circle-outline" size={18} color={Colors.surface} />
+                <Text style={styles.sidebarUploadText}>Unggah Pakaian</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.sidebarSectionTitle}>PILIH CARA DAPAT</Text>
+              <GlassView variant="white" style={styles.sidebarGroup}>
+                {(['Semua', 'Jual', 'Tukar', 'Donasi'] as const).map((m) => {
+                  const active = modeFilter === m;
+                  return (
+                    <TouchableOpacity
+                      key={m}
+                      style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                      onPress={() => setModeFilter(m)}
+                    >
+                      <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>
+                        {m}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </GlassView>
+
+              <Text style={styles.sidebarSectionTitle}>KATEGORI BAJU</Text>
+              <GlassView variant="white" style={styles.sidebarGroup}>
+                {(categories.length > 0 ? categories : ['Semua']).map((cat) => {
+                  const active = selectedCat === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                      onPress={() => handleSelectCategory(cat)}
+                    >
+                      <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </GlassView>
+            </View>
+
+            {/* Right Product Grid */}
+            <View style={styles.webMainCol}>
+              {flash && (
+                <View
+                  style={[
+                    styles.flashBar,
+                    { marginHorizontal: 0, marginTop: 0, marginBottom: 16 },
+                    flash.type === 'error' ? styles.flashError : styles.flashSuccess,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.flashText,
+                      { color: flash.type === 'error' ? Colors.errorText : Colors.successText },
+                    ]}
+                  >
+                    {flash.text}
+                  </Text>
+                  <TouchableOpacity onPress={() => setFlash(null)}>
+                    <Ionicons name="close" size={16} color={Colors.ink} />
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              <View style={styles.webCatalogTop}>
+                <View>
+                  <Text style={styles.webCatalogEyebrow}>ETALASE PRELOVED</Text>
+                  <Text style={styles.webCatalogTitle}>
+                    {selectedCat === 'Semua' ? 'Lagi Hangat di Rak' : selectedCat}
+                  </Text>
+                  <Text style={styles.webCatalogSub}>
+                    Ada {visibleProducts.length} item kece · Filter: {modeFilter}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.webSearchShortcut}
+                  onPress={() => navigation.navigate('Explore')}
+                >
+                  <Ionicons name="search-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.webSearchShortcutText}>Cari Outfit</Text>
+                </TouchableOpacity>
+              </View>
+
+              {loading ? (
+                <View style={styles.centerBox}>
+                  <ActivityIndicator size="large" color={Colors.primary} />
+                  <Text style={styles.mutedText}>Menyiapkan rak pakaian...</Text>
+                </View>
+              ) : error ? (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>{error}</Text>
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={() => fetchProducts(selectedCat)}
+                  >
+                    <Text style={styles.retryText}>Muat Ulang</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : visibleProducts.length === 0 ? (
+                <View style={styles.emptyCatalogBox}>
+                  <Ionicons name="shirt-outline" size={34} color={Colors.inkMuted} />
+                  <Text style={styles.emptyCatalogTitle}>Rak ini masih kosong nih</Text>
+                  <Text style={styles.emptyCatalogSub}>
+                    Coba ganti filter di samping atau jadilah yang pertama unggah baju di kategori ini!
+                  </Text>
+                </View>
+              ) : (
+                webProductRows.map((rowItems, rowIndex) => (
+                  <View
+                    key={`row-${rowIndex}`}
+                    style={{ flexDirection: 'row', justifyContent: 'flex-start', gap: 18 }}
+                  >
+                    {rowItems.map((item, colIndex) => (
+                      <AnimatedCatalogCard
+                        key={String(item.id)}
+                        item={item}
+                        index={rowIndex * numColumns + colIndex}
+                        isWide={isWide}
+                        cardWidthPercent={cardWidthPercent}
+                        isSaved={savedIds.includes(item.id)}
+                        onPressDetail={() => navigation.navigate('Detail', { product: item })}
+                        onToggleSave={() => toggleSaved(item.id)}
+                      />
+                    ))}
+                  </View>
+                ))
+              )}
+            </View>
+          </View>
+        </ScrollView>
+      </SmoothView>
+    );
+  }
+
+  // MOBILE LAYOUT
   const renderMobileHeader = () => (
     <View>
+      {renderBoutiqueHero()}
+
       {flash && (
         <View
           style={[
@@ -363,9 +642,10 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
       )}
 
-      {renderWelcomeHero()}
-
-      <View style={styles.catRow}>
+      <View
+        onLayout={(e) => setCatalogY(e.nativeEvent.layout.y)}
+        style={styles.catRow}
+      >
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -403,150 +683,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     </View>
   );
 
-  // WEB LAYOUT
-  if (isWide) {
-    return (
-      <SmoothView style={styles.container}>
-        <View style={styles.ambientOrbTop} pointerEvents="none" />
-        <View style={styles.ambientOrbSide} pointerEvents="none" />
-
-        <WebNavbar navigation={navigation} activeRoute="Home" />
-
-        <View style={styles.webWorkspace}>
-          {/* Left Frosted Glass Sidebar */}
-          <View style={styles.webSidebar}>
-            <TouchableOpacity
-              style={styles.sidebarUploadBtn}
-              activeOpacity={0.88}
-              onPress={() => {
-                startEditing(null);
-                navigation.navigate('Sell');
-              }}
-            >
-              <Ionicons name="add-circle-outline" size={18} color={Colors.surface} />
-              <Text style={styles.sidebarUploadText}>Unggah Pakaian</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.sidebarSectionTitle}>MODE TRANSAKSI</Text>
-            <GlassView variant="white" style={styles.sidebarGroup}>
-              {(['Semua', 'Jual', 'Tukar', 'Donasi'] as const).map((m) => {
-                const active = modeFilter === m;
-                return (
-                  <TouchableOpacity
-                    key={m}
-                    style={[styles.sidebarItem, active && styles.sidebarItemActive]}
-                    onPress={() => setModeFilter(m)}
-                  >
-                    <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>
-                      {m}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </GlassView>
-
-            <Text style={styles.sidebarSectionTitle}>KATEGORI</Text>
-            <GlassView variant="white" style={styles.sidebarGroup}>
-              {(categories.length > 0 ? categories : ['Semua']).map((cat) => {
-                const active = selectedCat === cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.sidebarItem, active && styles.sidebarItemActive]}
-                    onPress={() => handleSelectCategory(cat)}
-                  >
-                    <Text style={[styles.sidebarItemText, active && styles.sidebarItemTextActive]}>
-                      {cat}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </GlassView>
-          </View>
-
-          {/* Right Scrollable Product Grid */}
-          <View style={styles.webMainCol}>
-            {loading ? (
-              <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color={Colors.primary} />
-                <Text style={styles.mutedText}>Memuat katalog...</Text>
-              </View>
-            ) : error ? (
-              <View style={[styles.errorBox, { marginTop: 95 }]}>
-                <Text style={styles.errorText}>{error}</Text>
-                <TouchableOpacity style={styles.retryBtn} onPress={() => fetchProducts(selectedCat)}>
-                  <Text style={styles.retryText}>Muat Ulang</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <FlatList
-                key={`web-grid-${numColumns}`}
-                style={{ flex: 1, minHeight: 0, overflowY: 'auto' } as any}
-                data={visibleProducts}
-                numColumns={numColumns}
-                keyExtractor={(item) => String(item.id)}
-                ListHeaderComponent={
-                  <View style={{ paddingTop: 90 }}>
-                    {flash && (
-                      <View
-                        style={[
-                          styles.flashBar,
-                          { marginHorizontal: 0, marginBottom: 14 },
-                          flash.type === 'error' ? styles.flashError : styles.flashSuccess,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.flashText,
-                            { color: flash.type === 'error' ? Colors.errorText : Colors.successText },
-                          ]}
-                        >
-                          {flash.text}
-                        </Text>
-                        <TouchableOpacity onPress={() => setFlash(null)}>
-                          <Ionicons name="close" size={16} color={Colors.ink} />
-                        </TouchableOpacity>
-                      </View>
-                    )}
-
-                    {renderWelcomeHero()}
-
-                    <View style={styles.webCatalogTop}>
-                      <View>
-                        <Text style={styles.webCatalogEyebrow}>CURATED PRELOVED CATALOG</Text>
-                        <Text style={styles.webCatalogTitle}>
-                          {selectedCat === 'Semua' ? 'Semua Koleksi Pakaian' : selectedCat}
-                        </Text>
-                        <Text style={styles.webCatalogSub}>
-                          Menampilkan {visibleProducts.length} koleksi pilihan · Filter: {modeFilter}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.webSearchShortcut}
-                        onPress={() => navigation.navigate('Explore')}
-                      >
-                        <Ionicons name="search-outline" size={16} color={Colors.primary} />
-                        <Text style={styles.webSearchShortcutText}>Cari Kata Kunci</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                }
-                renderItem={renderCard}
-                columnWrapperStyle={{ justifyContent: 'flex-start', gap: 18 }}
-                contentContainerStyle={{ paddingBottom: 56, paddingRight: 4 }}
-                showsVerticalScrollIndicator={true}
-              />
-            )}
-          </View>
-        </View>
-      </SmoothView>
-    );
-  }
-
-  // MOBILE LAYOUT
   return (
     <SmoothView style={styles.container}>
-      <View style={styles.ambientOrbTop} pointerEvents="none" />
       <Container style={{ flex: 1, minHeight: 0 }}>
         <GlassView
           variant="white"
@@ -589,7 +727,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         {loading && !refreshing ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={Colors.primary} />
-            <Text style={styles.mutedText}>Memuat katalog...</Text>
+            <Text style={styles.mutedText}>Menyiapkan rak pakaian...</Text>
           </View>
         ) : error ? (
           <View style={[styles.errorBox, { marginTop: 80 }]}>
@@ -600,6 +738,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           </View>
         ) : (
           <FlatList
+            ref={mobileListRef}
             key="mobile-grid-2"
             style={
               Platform.OS === 'web'
@@ -633,171 +772,305 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  ambientOrbTop: {
-    position: 'absolute',
-    top: -90,
-    right: -60,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: 'rgba(89, 22, 34, 0.08)',
+
+  // Casual Preloved Boutique Hero
+  heroOuterWrap: {
+    width: '100%',
+    maxWidth: 1180,
+    alignSelf: 'center',
+    paddingHorizontal: 32,
+    marginBottom: 26,
   },
-  ambientOrbSide: {
-    position: 'absolute',
-    top: 160,
-    left: -80,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(166, 75, 42, 0.09)',
+  heroOuterWrapMobile: {
+    paddingHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 12,
   },
-  // Editorial Welcome Hero Banner
-  heroBanner: {
-    borderRadius: 20,
-    padding: 24,
-    overflow: 'hidden',
+  heroCard: {
+    backgroundColor: '#FFFDFB',
+    borderRadius: 24,
+    paddingVertical: 34,
+    paddingHorizontal: 38,
     borderWidth: 1,
-    borderColor: Colors.glassBorder,
+    borderColor: 'rgba(89, 22, 34, 0.12)',
+    overflow: 'hidden',
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
+    elevation: 3,
   },
-  heroBannerMobile: {
-    padding: 18,
-    borderRadius: 16,
+  heroCardMobile: {
+    paddingVertical: 20,
+    paddingHorizontal: 18,
+    borderRadius: 18,
   },
-  heroDecorCircle: {
+  heroBlobRight: {
     position: 'absolute',
-    right: -45,
-    top: -45,
-    width: 190,
-    height: 190,
-    borderRadius: 95,
+    right: -60,
+    top: -60,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
     backgroundColor: 'rgba(89, 22, 34, 0.06)',
   },
-  heroInnerRow: {
+  heroBlobLeft: {
+    position: 'absolute',
+    left: -50,
+    bottom: -70,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: 'rgba(221, 161, 94, 0.11)',
+  },
+  heroContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 24,
+    gap: 28,
   },
-  heroEyebrowBadge: {
+  heroTextCol: {
+    flex: 1,
+    maxWidth: 560,
+  },
+  heroPillBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
     backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginBottom: 14,
   },
-  heroEyebrowText: {
-    fontSize: 10,
+  heroPillText: {
+    fontSize: 10.5,
     fontWeight: '700',
-    letterSpacing: 1.2,
+    letterSpacing: 1,
     color: Colors.primary,
   },
-  heroTitle: {
+  heroHeadline: {
     fontFamily: Fonts.serif,
-    fontSize: 27,
+    fontSize: 38,
     fontWeight: '700',
-    color: Colors.primary,
-    lineHeight: 34,
-  },
-  heroDesc: {
-    fontSize: 13.5,
-    color: Colors.inkMuted,
-    lineHeight: 21,
-    marginTop: 7,
-    maxWidth: 540,
-  },
-  heroDescHighlight: {
     color: Colors.ink,
-    fontWeight: '700',
+    lineHeight: 45,
+    letterSpacing: -0.4,
   },
-  heroCtaRow: {
+  heroHeadlineAccent: {
+    color: Colors.primary,
+  },
+  heroSubcopy: {
+    fontSize: 14.5,
+    lineHeight: 22.5,
+    color: Colors.inkMuted,
+    marginTop: 12,
+  },
+  heroActionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 16,
+    gap: 12,
+    marginTop: 22,
   },
-  heroPrimaryCta: {
+  primaryShopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     backgroundColor: Colors.primary,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 999,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  heroPrimaryCtaText: {
+  primaryShopBtnText: {
     color: Colors.surface,
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  heroSecondaryCta: {
+  secondaryShopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
+    borderColor: 'rgba(89, 22, 34, 0.25)',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 999,
   },
-  heroSecondaryCtaText: {
+  secondaryShopBtnText: {
     color: Colors.primary,
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  heroStatsPanel: {
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
-    borderRadius: 14,
+  heroMiniStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 18,
+  },
+  miniStatChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  greenLiveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#2E7D32',
+  },
+  miniStatText: {
+    fontSize: 12.5,
+    color: Colors.inkMuted,
+  },
+  miniStatBold: {
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  miniStatDot: {
+    fontSize: 12,
+    color: Colors.inkMuted,
+  },
+
+  // Boutique Lookbook Preview Stack (Right Side on Web)
+  lookbookCol: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingRight: 8,
+  },
+  lookbookStack: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  lookbookCard: {
+    width: 182,
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 10,
     borderWidth: 1,
     borderColor: Colors.hairline,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    minWidth: 175,
-    gap: 10,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 4,
   },
-  heroStatsPanelMobile: {
-    flexDirection: 'row',
+  lookbookImgWrap: {
+    height: 156,
+    backgroundColor: '#FAF7F5',
+    borderRadius: 11,
+    padding: 10,
+    justifyContent: 'center',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    minWidth: undefined,
+    marginBottom: 9,
   },
-  heroStatItem: {
-    alignItems: 'center',
+  lookbookImg: {
+    width: '100%',
+    height: '100%',
   },
-  heroStatValue: {
+  lookbookTag: {
+    position: 'absolute',
+    bottom: 7,
+    left: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  lookbookTagText: {
+    color: Colors.surface,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  lookbookTitle: {
     fontFamily: Fonts.serif,
-    fontSize: 20,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  lookbookMeta: {
+    fontSize: 10.5,
+    color: Colors.inkMuted,
+    marginTop: 2,
+  },
+  lookbookPlaceholder: {
+    width: 220,
+    height: 200,
+    borderRadius: 18,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  lookbookPlaceholderText: {
+    fontSize: 12.5,
     fontWeight: '700',
     color: Colors.primary,
   },
-  heroStatLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.inkMuted,
-    marginTop: 1,
+
+  // 3 Interactive Quick Mode Cards
+  quickModeGrid: {
+    flexDirection: 'row',
+    gap: 14,
+    marginTop: 14,
   },
-  heroStatDivider: {
-    height: 1,
-    backgroundColor: Colors.hairline,
-  },
-  // Web
-  webWorkspace: {
+  quickModeCard: {
     flex: 1,
-    minHeight: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  quickModeCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: '#FFF8F6',
+  },
+  quickModeIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickModeTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  quickModeSub: {
+    fontSize: 12,
+    color: Colors.inkMuted,
+    marginTop: 2,
+  },
+
+  // Web Catalog Workspace
+  webWorkspace: {
     flexDirection: 'row',
     width: '100%',
-    maxWidth: 1240,
+    maxWidth: 1180,
     alignSelf: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: 32,
     gap: 28,
+    alignItems: 'flex-start',
   },
-  webSidebar: { width: 230, flexShrink: 0, paddingTop: 90 },
+  webSidebar: { width: 230, flexShrink: 0 },
   sidebarUploadBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -827,7 +1100,7 @@ const styles = StyleSheet.create({
   sidebarItemActive: { backgroundColor: 'rgba(89, 22, 34, 0.11)' },
   sidebarItemText: { fontSize: 13, fontWeight: '600', color: Colors.ink, textTransform: 'capitalize' },
   sidebarItemTextActive: { color: Colors.primary, fontWeight: '700' },
-  webMainCol: { flex: 1, minHeight: 0 },
+  webMainCol: { flex: 1, minWidth: 0 },
   webCatalogTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -864,6 +1137,30 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   webSearchShortcutText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
+  emptyCatalogBox: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    padding: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCatalogTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.ink,
+    marginTop: 10,
+  },
+  emptyCatalogSub: {
+    fontSize: 12.5,
+    color: Colors.inkMuted,
+    textAlign: 'center',
+    marginTop: 4,
+    maxWidth: 340,
+  },
+
   // Mobile Glass Header
   mobileGlassHeader: {
     position: 'absolute',
@@ -933,6 +1230,7 @@ const styles = StyleSheet.create({
   modeBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   modeBtnText: { fontSize: 12, fontWeight: '600', color: Colors.ink },
   modeBtnTextActive: { color: Colors.surface, fontWeight: '700' },
+
   // Product Card
   card: {
     backgroundColor: Colors.surface,
@@ -1017,7 +1315,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   detailCardBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  centerBox: { justifyContent: 'center', alignItems: 'center', padding: 36 },
   mutedText: { marginTop: 10, color: Colors.inkMuted, fontSize: 13 },
   errorBox: {
     margin: 16,
