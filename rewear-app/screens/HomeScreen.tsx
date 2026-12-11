@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -15,7 +16,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
@@ -118,13 +118,11 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
         <View style={[styles.imgBox, isWide && { height: 220 }]}>
           <Image source={{ uri: item.image }} style={styles.cardImg} resizeMode="contain" />
 
-          {/* Pill Mode Transaksi */}
           <View style={[styles.badge, { backgroundColor: badgeMeta.bg }]}>
             <Ionicons name={badgeMeta.icon} size={11} color={Colors.surface} />
             <Text style={styles.badgeText}>{item.txType}</Text>
           </View>
 
-          {/* Tombol Simpan Kaca */}
           <TouchableOpacity
             style={styles.floatingGlassBookmark}
             activeOpacity={0.8}
@@ -194,6 +192,7 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
 
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const {
+    currentUser,
     products,
     categories,
     orders,
@@ -213,6 +212,17 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const [modeFilter, setModeFilter] = useState<'Semua' | 'Jual' | 'Tukar' | 'Donasi'>('Semua');
   const [refreshing, setRefreshing] = useState(false);
 
+  const heroAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(heroAnim, {
+      toValue: 1,
+      duration: 520,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, []);
+
   const handleSelectCategory = async (cat: string) => {
     setSelectedCat(cat);
     await fetchProducts(cat);
@@ -228,7 +238,95 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     (p) => modeFilter === 'Semua' || p.txType === modeFilter
   );
 
+  const jualCount = products.filter((p) => p.txType === 'Jual').length;
+  const tukarCount = products.filter((p) => p.txType === 'Tukar').length;
+  const donasiCount = products.filter((p) => p.txType === 'Donasi').length;
+
+  const firstName = currentUser?.fullName?.split(' ')[0];
   const cardWidthPercent = numColumns === 3 ? '31.8%' : '48.2%';
+
+  const heroTranslateY = heroAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [14, 0],
+  });
+
+  const renderWelcomeHero = () => (
+    <Animated.View
+      style={{
+        opacity: heroAnim,
+        transform: [{ translateY: heroTranslateY }],
+        marginBottom: isWide ? 22 : 14,
+        marginHorizontal: isWide ? 0 : 16,
+        marginTop: isWide ? 0 : 10,
+      }}
+    >
+      <GlassView variant="white" intensity={85} style={[styles.heroBanner, !isWide && styles.heroBannerMobile]}>
+        <View style={styles.heroDecorCircle} pointerEvents="none" />
+
+        <View style={[styles.heroInnerRow, !isWide && { flexDirection: 'column', gap: 14 }]}>
+          <View style={{ flex: 1 }}>
+            <View style={styles.heroEyebrowBadge}>
+              <Ionicons name="sparkles-outline" size={12} color={Colors.primary} />
+              <Text style={styles.heroEyebrowText}>RUANG KURASI CIRCULAR FASHION</Text>
+            </View>
+
+            <Text style={[styles.heroTitle, !isWide && { fontSize: 21, lineHeight: 28 }]}>
+              {firstName
+                ? `Selamat Datang, ${firstName}`
+                : 'Selamat Datang di ReWear'}
+            </Text>
+
+            <Text style={[styles.heroDesc, !isWide && { fontSize: 12.5, lineHeight: 19 }]}>
+              Beri kehidupan kedua pada setiap helai pakaian berkualitas. Temukan koleksi{' '}
+              <Text style={styles.heroDescHighlight}>preloved</Text> terkurasi, ajukan{' '}
+              <Text style={styles.heroDescHighlight}>tukar gaya</Text> sesama anggota, atau
+              berbagi lewat program <Text style={styles.heroDescHighlight}>donasi</Text>.
+            </Text>
+
+            <View style={styles.heroCtaRow}>
+              <TouchableOpacity
+                style={styles.heroPrimaryCta}
+                activeOpacity={0.88}
+                onPress={() => {
+                  startEditing(null);
+                  navigation.navigate('Sell');
+                }}
+              >
+                <Ionicons name="add-circle-outline" size={16} color={Colors.surface} />
+                <Text style={styles.heroPrimaryCtaText}>Unggah Koleksi</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.heroSecondaryCta}
+                activeOpacity={0.85}
+                onPress={() => navigation.navigate('Explore')}
+              >
+                <Ionicons name="compass-outline" size={16} color={Colors.primary} />
+                <Text style={styles.heroSecondaryCtaText}>Eksplorasi Gaya</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={[styles.heroStatsPanel, !isWide && styles.heroStatsPanelMobile]}>
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatValue}>{products.length}</Text>
+              <Text style={styles.heroStatLabel}>Koleksi Aktif</Text>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatValue}>{tukarCount}</Text>
+              <Text style={styles.heroStatLabel}>Siap Tukar</Text>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatValue}>{donasiCount}</Text>
+              <Text style={styles.heroStatLabel}>Donasi ({jualCount} Jual)</Text>
+            </View>
+          </View>
+        </View>
+      </GlassView>
+    </Animated.View>
+  );
 
   const renderCard = ({ item, index }: { item: Product; index: number }) => (
     <AnimatedCatalogCard
@@ -264,6 +362,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           </TouchableOpacity>
         </View>
       )}
+
+      {renderWelcomeHero()}
 
       <View style={styles.catRow}>
         <ScrollView
@@ -409,6 +509,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                       </View>
                     )}
 
+                    {renderWelcomeHero()}
+
                     <View style={styles.webCatalogTop}>
                       <View>
                         <Text style={styles.webCatalogEyebrow}>CURATED PRELOVED CATALOG</Text>
@@ -549,6 +651,141 @@ const styles = StyleSheet.create({
     borderRadius: 150,
     backgroundColor: 'rgba(166, 75, 42, 0.09)',
   },
+  // Editorial Welcome Hero Banner
+  heroBanner: {
+    borderRadius: 20,
+    padding: 24,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.glassBorder,
+  },
+  heroBannerMobile: {
+    padding: 18,
+    borderRadius: 16,
+  },
+  heroDecorCircle: {
+    position: 'absolute',
+    right: -45,
+    top: -45,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(89, 22, 34, 0.06)',
+  },
+  heroInnerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 24,
+  },
+  heroEyebrowBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    marginBottom: 10,
+  },
+  heroEyebrowText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: Colors.primary,
+  },
+  heroTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 27,
+    fontWeight: '700',
+    color: Colors.primary,
+    lineHeight: 34,
+  },
+  heroDesc: {
+    fontSize: 13.5,
+    color: Colors.inkMuted,
+    lineHeight: 21,
+    marginTop: 7,
+    maxWidth: 540,
+  },
+  heroDescHighlight: {
+    color: Colors.ink,
+    fontWeight: '700',
+  },
+  heroCtaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 16,
+  },
+  heroPrimaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  heroPrimaryCtaText: {
+    color: Colors.surface,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  heroSecondaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  heroSecondaryCtaText: {
+    color: Colors.primary,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  heroStatsPanel: {
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    minWidth: 175,
+    gap: 10,
+  },
+  heroStatsPanelMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minWidth: undefined,
+  },
+  heroStatItem: {
+    alignItems: 'center',
+  },
+  heroStatValue: {
+    fontFamily: Fonts.serif,
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  heroStatLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.inkMuted,
+    marginTop: 1,
+  },
+  heroStatDivider: {
+    height: 1,
+    backgroundColor: Colors.hairline,
+  },
   // Web
   webWorkspace: {
     flex: 1,
@@ -609,7 +846,7 @@ const styles = StyleSheet.create({
   },
   webCatalogTitle: {
     fontFamily: Fonts.serif,
-    fontSize: 24,
+    fontSize: 23,
     fontWeight: '700',
     color: Colors.ink,
     textTransform: 'capitalize',

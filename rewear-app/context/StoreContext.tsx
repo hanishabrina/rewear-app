@@ -130,7 +130,6 @@ const StoreContext = createContext<StoreContextType | undefined>(undefined);
 const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=500&q=80';
 const USERS_STORAGE_KEY = '@rewear_users_v1';
 const SESSION_STORAGE_KEY = '@rewear_session_v1';
-const CHATS_STORAGE_KEY = '@rewear_chats_v1';
 const CUSTOM_PRODUCTS_KEY = '@rewear_custom_products_v1';
 const DELETED_PRODUCTS_KEY = '@rewear_deleted_products_v1';
 const PRODUCT_AVAILABILITY_KEY = '@rewear_product_availability_v1';
@@ -139,6 +138,7 @@ const DONATIONS_STORAGE_KEY = '@rewear_donations_v1';
 
 const getSavedKey = (userId?: string) => `@rewear_saved_${userId || 'guest'}_v1`;
 const getOrdersKey = (userId?: string) => `@rewear_orders_${userId || 'guest'}_v1`;
+const getChatsKey = (userId?: string) => `@rewear_chats_${userId || 'guest'}_v1`;
 
 const DEFAULT_USERS: UserAccount[] = [
   {
@@ -151,29 +151,8 @@ const DEFAULT_USERS: UserAccount[] = [
   },
 ];
 
-// Kosongkan pesanan bawaan agar tidak muncul angka Pesanan (1) palsu saat login
 const DEFAULT_ORDERS: OrderItem[] = [];
-
-const DEFAULT_CHATS: ChatThreadItem[] = [
-  {
-    id: 'chat-default-1',
-    seller: '@nadia.wardrobe',
-    productId: 1,
-    productTitle: 'Jaket Denim Selvedge 90s',
-    productPrice: 135000,
-    productTxType: 'Jual',
-    productImage: DEFAULT_IMAGE,
-    unread: true,
-    messages: [
-      {
-        id: 'm-1',
-        sender: 'seller',
-        text: 'Halo! Silakan tanya detail bahan, ukuran, atau kondisi pakaian ya kak.',
-        time: '09:40',
-      },
-    ],
-  },
-];
+const DEFAULT_CHATS: ChatThreadItem[] = [];
 
 const getCurrentTimeLabel = () => {
   const now = new Date();
@@ -208,7 +187,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     "men's clothing",
     "women's clothing",
   ]);
-  const [savedIds, setSavedIds] = useState<number[]>([1, 2]);
+  const [savedIds, setSavedIds] = useState<number[]>([]);
   const [orders, setOrders] = useState<OrderItem[]>(DEFAULT_ORDERS);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -223,7 +202,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const [
           storedUsersRaw,
           storedSessionRaw,
-          storedChatsRaw,
           storedCustomProdsRaw,
           storedDeletedIdsRaw,
           storedAvailabilityRaw,
@@ -232,7 +210,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ] = await Promise.all([
           AsyncStorage.getItem(USERS_STORAGE_KEY),
           AsyncStorage.getItem(SESSION_STORAGE_KEY),
-          AsyncStorage.getItem(CHATS_STORAGE_KEY),
           AsyncStorage.getItem(CUSTOM_PRODUCTS_KEY),
           AsyncStorage.getItem(DELETED_PRODUCTS_KEY),
           AsyncStorage.getItem(PRODUCT_AVAILABILITY_KEY),
@@ -252,13 +229,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (storedSessionRaw) {
           const parsedSession: UserAccount = JSON.parse(storedSessionRaw);
           if (parsedSession?.email) setCurrentUser(parsedSession);
-        }
-
-        if (storedChatsRaw) {
-          const parsedChats: ChatThreadItem[] = JSON.parse(storedChatsRaw);
-          if (Array.isArray(parsedChats) && parsedChats.length > 0) {
-            setChatThreads(parsedChats);
-          }
         }
 
         if (storedCustomProdsRaw) {
@@ -298,20 +268,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!authReady) return;
     const loadUserPersonalData = async () => {
       try {
-        const [savedRaw, ordersRaw] = await Promise.all([
+        const [savedRaw, ordersRaw, chatsRaw] = await Promise.all([
           AsyncStorage.getItem(getSavedKey(currentUser?.id)),
           AsyncStorage.getItem(getOrdersKey(currentUser?.id)),
+          AsyncStorage.getItem(getChatsKey(currentUser?.id)),
         ]);
-        setSavedIds(savedRaw ? JSON.parse(savedRaw) : [1, 2]);
+
+        setSavedIds(savedRaw ? JSON.parse(savedRaw) : []);
+
         const parsedOrders: OrderItem[] = ordersRaw ? JSON.parse(ordersRaw) : [];
         setOrders(
           Array.isArray(parsedOrders)
             ? parsedOrders.filter((o) => o.id !== 'RW-2026-8841')
             : []
         );
+
+        const parsedChats: ChatThreadItem[] = chatsRaw ? JSON.parse(chatsRaw) : [];
+        setChatThreads(
+          Array.isArray(parsedChats)
+            ? parsedChats.filter((c) => c.id !== 'chat-default-1')
+            : []
+        );
       } catch {
-        setSavedIds([1, 2]);
+        setSavedIds([]);
         setOrders([]);
+        setChatThreads([]);
       }
     };
     loadUserPersonalData();
@@ -382,7 +363,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const persistChats = async (nextThreads: ChatThreadItem[]) => {
     try {
-      await AsyncStorage.setItem(CHATS_STORAGE_KEY, JSON.stringify(nextThreads));
+      await AsyncStorage.setItem(getChatsKey(currentUser?.id), JSON.stringify(nextThreads));
     } catch {}
   };
 
@@ -584,6 +565,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const updatedList = [newUser, ...registeredUsers];
     setRegisteredUsers(updatedList);
     setCurrentUser(newUser);
+    setChatThreads([]);
+    setOrders([]);
+    setSavedIds([]);
 
     try {
       await Promise.all([
@@ -600,6 +584,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCurrentUser(null);
     setEditingProduct(null);
     setChatOpen(false);
+    setActiveChatId(null);
+    setChatThreads([]);
+    setOrders([]);
+    setSavedIds([]);
     try {
       await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {}
@@ -809,10 +797,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showFlash(`Status pesanan ${id} diperbarui menjadi ${status}.`);
   };
 
-  // ==========================================
-  // LOGIKA TRANSAKSI TUKAR PAKAIAN (BARTER)
-  // ==========================================
-
   const submitExchangeRequest: StoreContextType['submitExchangeRequest'] = async ({
     targetProduct,
     offeredProduct,
@@ -979,10 +963,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showFlash(`Tukar pakaian ${req.id} selesai! Kedua pakaian dihapus dari katalog tersedia.`);
     return { ok: true, message: 'Tukar pakaian selesai.' };
   };
-
-  // ==========================================
-  // LOGIKA TRANSAKSI DONASI PAKAIAN
-  // ==========================================
 
   const submitDonationRequest: StoreContextType['submitDonationRequest'] = async ({
     targetProduct,
