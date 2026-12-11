@@ -212,17 +212,6 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const [modeFilter, setModeFilter] = useState<'Semua' | 'Jual' | 'Tukar' | 'Donasi'>('Semua');
   const [refreshing, setRefreshing] = useState(false);
 
-  const heroAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(heroAnim, {
-      toValue: 1,
-      duration: 520,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, []);
-
   const handleSelectCategory = async (cat: string) => {
     setSelectedCat(cat);
     await fetchProducts(cat);
@@ -245,22 +234,21 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const firstName = currentUser?.fullName?.split(' ')[0];
   const cardWidthPercent = numColumns === 3 ? '31.8%' : '48.2%';
 
-  const heroTranslateY = heroAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [14, 0],
-  });
-
   const renderWelcomeHero = () => (
-    <Animated.View
+    <View
       style={{
-        opacity: heroAnim,
-        transform: [{ translateY: heroTranslateY }],
         marginBottom: isWide ? 22 : 14,
         marginHorizontal: isWide ? 0 : 16,
         marginTop: isWide ? 0 : 10,
       }}
     >
-      <GlassView variant="white" intensity={85} style={[styles.heroBanner, !isWide && styles.heroBannerMobile]}>
+      <View
+        style={[
+          styles.heroBanner,
+          !isWide && styles.heroBannerMobile,
+          { backgroundColor: Colors.surface },
+        ]}
+      >
         <View style={styles.heroDecorCircle} pointerEvents="none" />
 
         <View style={[styles.heroInnerRow, !isWide && { flexDirection: 'column', gap: 14 }]}>
@@ -324,8 +312,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             </View>
           </View>
         </View>
-      </GlassView>
-    </Animated.View>
+      </View>
+    </View>
   );
 
   const renderCard = ({ item, index }: { item: Product; index: number }) => (
@@ -657,7 +645,12 @@ const styles = StyleSheet.create({
     padding: 24,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: Colors.glassBorder,
+    borderColor: Colors.hairline,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    elevation: 3,
   },
   heroBannerMobile: {
     padding: 18,
@@ -737,7 +730,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.primary,
     paddingHorizontal: 14,
@@ -750,7 +743,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroStatsPanel: {
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundColor: Colors.background,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: Colors.hairline,
