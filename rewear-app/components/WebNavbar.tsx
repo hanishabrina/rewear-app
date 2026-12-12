@@ -58,17 +58,25 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   };
 
   const handleAuthAction = async () => {
-    if (currentUser) {
-      await logoutUser();
-      showFlash?.('Berhasil keluar dari akun.');
-      navigateToTab('Home');
-      return;
-    }
-
     let rootNav = navigation;
     while (rootNav?.getParent?.()) {
       rootNav = rootNav.getParent();
     }
+
+    if (currentUser) {
+      await logoutUser();
+      showFlash?.('Berhasil keluar dari akun.');
+      if (rootNav?.reset) {
+        rootNav.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        });
+      } else {
+        rootNav?.navigate?.('Login');
+      }
+      return;
+    }
+
     rootNav?.navigate?.('Login');
   };
 

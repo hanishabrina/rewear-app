@@ -64,7 +64,20 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
   const handleLogout = async () => {
     await logoutUser();
     showFlash('Berhasil keluar dari akun.');
-    navigation.navigate('Home', { screen: 'HomeList' });
+
+    let rootNav = navigation;
+    while (rootNav?.getParent?.()) {
+      rootNav = rootNav.getParent();
+    }
+
+    if (rootNav?.reset) {
+      rootNav.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } else {
+      rootNav?.navigate?.('Login');
+    }
   };
 
   const handleOpenLogin = () => {
