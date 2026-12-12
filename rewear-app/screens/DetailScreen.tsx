@@ -1,4 +1,5 @@
-﻿import React, { useMemo, useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import { useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -11,7 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
@@ -42,8 +42,6 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
   const routeProduct: Product | undefined = route.params?.product;
   const product: Product =
     allProducts.find((item) => item.id === routeProduct?.id) || routeProduct || products[0];
-
-  const [showStackTools, setShowStackTools] = useState(false);
 
   // State Modal Pengajuan Tukar (Barter)
   const [exchangeModalOpen, setExchangeModalOpen] = useState(false);
@@ -84,24 +82,41 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
     myAvailableProducts.find((item) => item.id === selectedOfferedId) || null;
 
   const relatedProducts = products.filter((p) => p.id !== product.id).slice(0, 3);
-  const nextProduct = relatedProducts[0] || product;
 
   const handleGoBack = () => {
-    if (navigation.canGoBack()) {
+    if (navigation?.canGoBack?.()) {
       navigation.goBack();
     } else {
       navigation.navigate('HomeList');
     }
   };
 
+  const navigateSafely = (routeName: string, params?: any) => {
+    const localRoutes: string[] = navigation?.getState?.()?.routeNames || [];
+    if (localRoutes.includes(routeName)) {
+      navigation.navigate(routeName, params);
+      return;
+    }
+
+    const parentNav = navigation?.getParent?.();
+    const parentRoutes: string[] = parentNav?.getState?.()?.routeNames || [];
+    if (parentRoutes.includes(routeName)) {
+      parentNav.navigate(routeName, params);
+      return;
+    }
+
+    navigation.navigate(routeName, params);
+  };
+
   const handleEditOwnProduct = () => {
     startEditing(product);
-    navigation.navigate('Sell');
+    navigateSafely('Sell');
   };
 
   const openExchangeModal = () => {
     if (!currentUser) {
       showFlash('Silakan masuk terlebih dahulu untuk mengajukan tukar pakaian.', 'error');
+      navigateSafely('Auth');
       return;
     }
     if (isOwnProduct) {
@@ -139,12 +154,13 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
     }
 
     setExchangeModalOpen(false);
-    navigation.navigate('Orders');
+    navigateSafely('Orders');
   };
 
   const openDonationModal = () => {
     if (!currentUser) {
       showFlash('Silakan masuk terlebih dahulu untuk mengajukan permintaan donasi.', 'error');
+      navigateSafely('Auth');
       return;
     }
     if (isOwnProduct) {
@@ -188,7 +204,7 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
     }
 
     setDonationModalOpen(false);
-    navigation.navigate('Orders');
+    navigateSafely('Orders');
   };
 
   const handlePrimaryAction = () => {
@@ -201,7 +217,12 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
       return;
     }
     if (product.txType === 'Jual') {
-      navigation.navigate('Checkout', { product });
+      if (!currentUser) {
+        showFlash('Silakan masuk akun terlebih dahulu untuk membeli pakaian ini.', 'error');
+        navigateSafely('Auth');
+        return;
+      }
+      navigateSafely('Checkout', { product });
     } else if (product.txType === 'Tukar') {
       openExchangeModal();
     } else {
@@ -229,16 +250,20 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
         ) : (
           <GlassView
             variant="white"
-            intensity={75}
-            style={[styles.mobileTopBar, { paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 10 }]}
+            intensity={80}
+            style={[
+              styles.mobileTopBar,
+              { paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 10 },
+            ]}
           >
-            <TouchableOpacity style={styles.navBackBtn} onPress={handleGoBack}>
+            <TouchableOpacity style={styles.navBackBtn} activeOpacity={0.8} onPress={handleGoBack}>
               <Ionicons name="arrow-back" size={18} color={Colors.primary} />
               <Text style={styles.navBackText}>Kembali</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.navSaveBtn, isSaved && styles.navSaveBtnActive]}
+              activeOpacity={0.8}
               onPress={() => toggleSaved(product.id)}
             >
               <Ionicons
@@ -276,16 +301,24 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
         )}
 
         <ScrollView
-          style={Platform.OS === 'web' ? ({ flex: 1, minHeight: 0, overflowY: 'auto' } as any) : { flex: 1 }}
+          style={
+            Platform.OS === 'web'
+              ? ({ flex: 1, minHeight: 0, overflowY: 'auto' } as any)
+              : { flex: 1 }
+          }
           contentContainerStyle={{
             paddingTop: isWide ? 82 : (Platform.OS === 'web' ? 0 : StatusBarInset) + 56,
-            paddingBottom: isWide ? 40 : 145,
+            paddingBottom: isWide ? 40 : 110,
           }}
           showsVerticalScrollIndicator={true}
         >
           <View style={[styles.bodyWrap, isWide && styles.webRowLayout]}>
             <View style={[styles.imageStage, isWide && styles.webImageCol]}>
-              <Image source={{ uri: product.image }} style={[styles.heroImg, isWide && { height: 380 }]} resizeMode="contain" />
+              <Image
+                source={{ uri: product.image }}
+                style={[styles.heroImg, isWide && { height: 380 }]}
+                resizeMode="contain"
+              />
             </View>
 
             <View style={[styles.contentCol, isWide && styles.webDetailCol]}>
@@ -297,7 +330,9 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
               )}
 
               <Text style={styles.categoryLabel}>{product.category.toUpperCase()}</Text>
-              <Text style={[styles.title, isWide && { fontSize: 26, lineHeight: 33 }]}>{product.title}</Text>
+              <Text style={[styles.title, isWide && { fontSize: 26, lineHeight: 33 }]}>
+                {product.title}
+              </Text>
               <Text style={[styles.price, isWide && { fontSize: 22 }]}>
                 {product.txType === 'Jual'
                   ? `Rp${product.price.toLocaleString('id-ID')}`
@@ -338,7 +373,9 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
 
               <View style={styles.sellerCard}>
                 <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{product.seller.replace('@', '')[0].toUpperCase()}</Text>
+                  <Text style={styles.avatarText}>
+                    {product.seller.replace('@', '')[0].toUpperCase()}
+                  </Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sellerName}>{product.seller}</Text>
@@ -391,8 +428,14 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                     style={[styles.webSecondaryBtn, isSaved && { backgroundColor: Colors.primarySoft }]}
                     onPress={() => toggleSaved(product.id)}
                   >
-                    <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={17} color={Colors.primary} />
-                    <Text style={styles.webSecondaryBtnText}>{isSaved ? 'Tersimpan' : 'Simpan'}</Text>
+                    <Ionicons
+                      name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                      size={17}
+                      color={Colors.primary}
+                    />
+                    <Text style={styles.webSecondaryBtnText}>
+                      {isSaved ? 'Tersimpan' : 'Simpan'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -407,33 +450,22 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                         style={styles.relatedCard}
                         onPress={() => navigation.push('Detail', { product: rel })}
                       >
-                        <Image source={{ uri: rel.image }} style={styles.relatedImg} resizeMode="contain" />
-                        <Text style={styles.relatedTitle} numberOfLines={1}>{rel.title}</Text>
+                        <Image
+                          source={{ uri: rel.image }}
+                          style={styles.relatedImg}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.relatedTitle} numberOfLines={1}>
+                          {rel.title}
+                        </Text>
                         <Text style={styles.relatedPrice}>
-                          {rel.txType === 'Jual' ? `Rp${rel.price.toLocaleString('id-ID')}` : rel.txType}
+                          {rel.txType === 'Jual'
+                            ? `Rp${rel.price.toLocaleString('id-ID')}`
+                            : rel.txType}
                         </Text>
                       </TouchableOpacity>
                     ))}
                   </View>
-                </View>
-              )}
-
-              <TouchableOpacity style={styles.stackToggle} onPress={() => setShowStackTools(!showStackTools)}>
-                <Text style={styles.stackToggleText}>Uji Navigasi Stack (push / popToTop)</Text>
-                <Ionicons name={showStackTools ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.inkMuted} />
-              </TouchableOpacity>
-
-              {showStackTools && (
-                <View style={styles.stackDrawer}>
-                  <TouchableOpacity
-                    style={styles.stackBtn}
-                    onPress={() => navigation.push('Detail', { product: nextProduct })}
-                  >
-                    <Text style={styles.stackBtnText}>Buka Item Berikutnya (navigation.push)</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.stackBtnOutline} onPress={() => navigation.popToTop()}>
-                    <Text style={styles.stackBtnOutlineText}>Kembali ke Katalog Utama (popToTop)</Text>
-                  </TouchableOpacity>
                 </View>
               )}
             </View>
@@ -441,11 +473,12 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
         </ScrollView>
 
         {!isWide && (
-          <GlassView variant="white" intensity={80} style={styles.mobileGlassFooter}>
+          <View style={styles.mobileFooter}>
             <View style={styles.mobileFooterRow}>
               {!isOwnProduct && (
                 <TouchableOpacity
                   style={styles.mobileChatBtn}
+                  activeOpacity={0.85}
                   onPress={() => openChatWithProduct(product)}
                 >
                   <Ionicons name="chatbubble-ellipses-outline" size={18} color={Colors.primary} />
@@ -458,13 +491,14 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                   styles.mobilePrimaryBtn,
                   !isOwnProduct && isUnavailable && styles.disabledBtn,
                 ]}
+                activeOpacity={0.85}
                 onPress={handlePrimaryAction}
                 disabled={!isOwnProduct && isUnavailable}
               >
                 <Text style={styles.mainBtnText}>{actionLabel}</Text>
               </TouchableOpacity>
             </View>
-          </GlassView>
+          </View>
         )}
 
         {/* ============================================================ */}
@@ -506,7 +540,7 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                       onPress={() => {
                         setExchangeModalOpen(false);
                         startEditing(null);
-                        navigation.navigate('Sell');
+                        navigateSafely('Sell');
                       }}
                     >
                       <Ionicons name="add-circle-outline" size={16} color={Colors.surface} />
@@ -526,9 +560,15 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                             if (exchangeError) setExchangeError(null);
                           }}
                         >
-                          <Image source={{ uri: item.image }} style={styles.offerThumb} resizeMode="contain" />
+                          <Image
+                            source={{ uri: item.image }}
+                            style={styles.offerThumb}
+                            resizeMode="contain"
+                          />
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.offerTitle} numberOfLines={1}>{item.title}</Text>
+                            <Text style={styles.offerTitle} numberOfLines={1}>
+                              {item.title}
+                            </Text>
                             <Text style={styles.offerMeta}>
                               Size {item.size} · {item.condition} · Mode {item.txType}
                             </Text>
@@ -557,11 +597,15 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                 <View style={styles.summaryBox}>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryKey}>Produk Tujuan:</Text>
-                    <Text style={styles.summaryVal} numberOfLines={1}>{product.title}</Text>
+                    <Text style={styles.summaryVal} numberOfLines={1}>
+                      {product.title}
+                    </Text>
                   </View>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryKey}>Pemilik Tujuan:</Text>
-                    <Text style={styles.summaryVal}>{product.seller} ({product.location})</Text>
+                    <Text style={styles.summaryVal}>
+                      {product.seller} ({product.location})
+                    </Text>
                   </View>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryKey}>Produk Ditawarkan:</Text>
@@ -632,13 +676,24 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
 
               <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={true}>
                 <View style={styles.donationItemPreview}>
-                  <Image source={{ uri: product.image }} style={styles.offerThumb} resizeMode="contain" />
+                  <Image
+                    source={{ uri: product.image }}
+                    style={styles.offerThumb}
+                    resizeMode="contain"
+                  />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.offerTitle} numberOfLines={1}>{product.title}</Text>
+                    <Text style={styles.offerTitle} numberOfLines={1}>
+                      {product.title}
+                    </Text>
                     <Text style={styles.offerMeta}>
                       Size {product.size} · {product.condition} · Lokasi: {product.location}
                     </Text>
-                    <Text style={[styles.offerMeta, { color: Colors.primary, fontWeight: '700', marginTop: 2 }]}>
+                    <Text
+                      style={[
+                        styles.offerMeta,
+                        { color: Colors.primary, fontWeight: '700', marginTop: 2 },
+                      ]}
+                    >
                       Gratis (Rp0) — Pemberi: {product.seller}
                     </Text>
                   </View>
@@ -678,7 +733,9 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                 <View style={[styles.summaryBox, { marginTop: 12 }]}>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryKey}>Pakaian Donasi:</Text>
-                    <Text style={styles.summaryVal} numberOfLines={1}>{product.title}</Text>
+                    <Text style={styles.summaryVal} numberOfLines={1}>
+                      {product.title}
+                    </Text>
                   </View>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryKey}>Lokasi Penyerahan:</Text>
@@ -686,7 +743,9 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
                   </View>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryKey}>Biaya Donasi:</Text>
-                    <Text style={[styles.summaryVal, { color: Colors.primary }]}>Gratis (Rp0)</Text>
+                    <Text style={[styles.summaryVal, { color: Colors.primary }]}>
+                      Gratis (Rp0)
+                    </Text>
                   </View>
                 </View>
 
@@ -757,157 +816,335 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.glassHairline,
   },
-  navBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 11, borderRadius: 9, backgroundColor: 'rgba(89, 22, 34, 0.1)' },
+  navBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    borderRadius: 9,
+    backgroundColor: 'rgba(89, 22, 34, 0.1)',
+  },
   navBackText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
-  navSaveBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: Colors.primary, backgroundColor: 'rgba(255,255,255,0.6)' },
+  navSaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+  },
   navSaveBtnActive: { backgroundColor: Colors.primary },
   navSaveText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
   bodyWrap: { width: '100%' },
-  webRowLayout: { flexDirection: 'row', maxWidth: 1160, alignSelf: 'center', padding: 28, gap: 36, alignItems: 'flex-start' },
-  imageStage: { backgroundColor: Colors.surface, paddingVertical: 26, paddingHorizontal: 20, alignItems: 'center', borderBottomWidth: 1, borderBottomColor: Colors.hairline },
-  webImageCol: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: Colors.hairline, padding: 32 },
-  webDetailCol: { flex: 1.15, padding: 0 },
-  breadcrumbBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: Colors.primarySoft, marginBottom: 14 },
-  breadcrumbText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
-  heroImg: { width: '100%', height: 250 },
+  webRowLayout: {
+    flexDirection: 'row',
+    maxWidth: 1160,
+    alignSelf: 'center',
+    padding: 28,
+    gap: 36,
+    alignItems: 'flex-start',
+  },
+  imageStage: {
+    backgroundColor: Colors.surface,
+    paddingVertical: 26,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairline,
+  },
+  webImageCol: {
+    flex: 1,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    paddingVertical: 32,
+  },
+  heroImg: { width: '100%', height: 270 },
   contentCol: { padding: 18 },
-  categoryLabel: { fontSize: 10.5, letterSpacing: 1.2, fontWeight: '700', color: Colors.inkMuted, marginBottom: 4 },
-  title: { fontFamily: Fonts.serif, fontSize: 22, fontWeight: '700', color: Colors.ink, lineHeight: 29 },
-  price: { fontSize: 19, fontWeight: '800', color: Colors.primary, marginTop: 8 },
+  webDetailCol: { flex: 1.15, padding: 0 },
+  breadcrumbBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginBottom: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: Colors.primarySoft,
+  },
+  breadcrumbText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
+  categoryLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: Colors.inkMuted,
+    marginBottom: 4,
+  },
+  title: {
+    fontFamily: Fonts.serif,
+    fontSize: 22,
+    fontWeight: '700',
+    color: Colors.ink,
+    lineHeight: 28,
+  },
+  price: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: Colors.primary,
+    marginTop: 6,
+    marginBottom: 14,
+  },
   statusAlertBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 12,
-    padding: 11,
-    borderRadius: 8,
     backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 14,
   },
-  statusAlertText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: Colors.primary, lineHeight: 18 },
-  specTable: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: Colors.surface, borderRadius: 10, borderWidth: 1, borderColor: Colors.hairline, marginTop: 16 },
+  statusAlertText: { flex: 1, fontSize: 12.5, color: Colors.primary, fontWeight: '600' },
+  specTable: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
   specCell: { width: '50%', padding: 12 },
   borderRight: { borderRightWidth: 1, borderRightColor: Colors.hairline },
   borderBottom: { borderBottomWidth: 1, borderBottomColor: Colors.hairline },
   specKey: { fontSize: 11, color: Colors.inkMuted, marginBottom: 3 },
-  specVal: { fontSize: 13.5, fontWeight: '700', color: Colors.ink },
-  sellerCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.hairline, marginVertical: 16, gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: 9, backgroundColor: Colors.primarySoft, justifyContent: 'center', alignItems: 'center' },
-  avatarText: { fontFamily: Fonts.serif, fontSize: 17, fontWeight: '700', color: Colors.primary },
+  specVal: { fontSize: 13.5, fontWeight: '700', color: Colors.ink, textTransform: 'capitalize' },
+  sellerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.surface,
+    padding: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    marginBottom: 16,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontFamily: Fonts.serif, fontSize: 16, fontWeight: '700', color: Colors.primary },
   sellerName: { fontSize: 14, fontWeight: '700', color: Colors.ink },
-  muted: { fontSize: 12, color: Colors.inkMuted, marginTop: 2 },
-  ownerBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: Colors.primarySoft },
-  ownerBadgeText: { fontSize: 11.5, fontWeight: '700', color: Colors.primary },
+  muted: { fontSize: 11.5, color: Colors.inkMuted, marginTop: 1 },
+  ownerBadge: {
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  ownerBadgeText: { fontSize: 11, fontWeight: '700', color: Colors.primary },
   chatSellerInlineBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.primarySoft,
+    paddingVertical: 7,
+    borderRadius: 9,
     borderWidth: 1,
     borderColor: Colors.primary,
+    backgroundColor: Colors.surface,
   },
-  chatSellerInlineText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  sectionHeading: { fontSize: 13, fontWeight: '700', color: Colors.ink, marginBottom: 8 },
-  desc: { fontSize: 13.5, color: Colors.inkMuted, lineHeight: 21 },
-  webCtaRow: { flexDirection: 'row', gap: 10, marginTop: 24 },
+  chatSellerInlineText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
+  sectionHeading: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.ink,
+    marginBottom: 6,
+  },
+  desc: {
+    fontSize: 13.5,
+    lineHeight: 21,
+    color: Colors.inkMuted,
+    marginBottom: 18,
+  },
+  webCtaRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 22,
+  },
   webChatBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 10,
+    paddingVertical: 13,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: Colors.primary,
-    backgroundColor: Colors.primarySoft,
+    backgroundColor: Colors.surface,
   },
-  webPrimaryBtn: { flex: 1, backgroundColor: Colors.primary, paddingVertical: 14, borderRadius: 10, alignItems: 'center' },
-  disabledBtn: { backgroundColor: Colors.inkMuted, opacity: 0.7 },
-  webSecondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 10, borderWidth: 1, borderColor: Colors.primary, backgroundColor: Colors.surface },
-  webSecondaryBtnText: { color: Colors.primary, fontWeight: '700', fontSize: 13.5 },
-  relatedBox: { marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderTopColor: Colors.hairline },
+  webPrimaryBtn: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+    paddingVertical: 14,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    backgroundColor: Colors.surface,
+  },
+  webSecondaryBtnText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
+  disabledBtn: { opacity: 0.5 },
+  mainBtnText: { color: Colors.surface, fontSize: 14, fontWeight: '700' },
+  relatedBox: { marginTop: 4 },
   relatedRow: { flexDirection: 'row', gap: 10 },
-  relatedCard: { flex: 1, backgroundColor: Colors.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: Colors.hairline },
-  relatedImg: { width: '100%', height: 64, marginBottom: 6 },
-  relatedTitle: { fontSize: 11.5, fontWeight: '700', color: Colors.ink },
-  relatedPrice: { fontSize: 11.5, fontWeight: '700', color: Colors.primary, marginTop: 2 },
-  stackToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Colors.hairline },
-  stackToggleText: { fontSize: 12, fontWeight: '600', color: Colors.inkMuted },
-  stackDrawer: { gap: 8, paddingTop: 4 },
-  stackBtn: { backgroundColor: Colors.primarySoft, paddingVertical: 11, borderRadius: 8, alignItems: 'center' },
-  stackBtnText: { color: Colors.primary, fontWeight: '700', fontSize: 12.5 },
-  stackBtnOutline: { borderWidth: 1, borderColor: Colors.hairline, backgroundColor: Colors.surface, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  stackBtnOutlineText: { color: Colors.inkMuted, fontWeight: '600', fontSize: 12 },
-  mobileGlassFooter: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: Platform.OS === 'ios' ? 88 : 80,
-    zIndex: 35,
-    padding: 8,
-    borderRadius: 14,
+  relatedCard: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    padding: 9,
   },
-  mobileFooterRow: { flexDirection: 'row', gap: 8 },
+  relatedImg: { width: '100%', height: 78, marginBottom: 6 },
+  relatedTitle: { fontSize: 12, fontWeight: '700', color: Colors.ink },
+  relatedPrice: { fontSize: 11.5, fontWeight: '700', color: Colors.primary, marginTop: 2 },
+
+  // Mobile Fixed Bottom Action Footer
+  mobileFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
+    zIndex: 40,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 12,
+  },
+  mobileFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   mobileChatBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderRadius: 10,
-    borderWidth: 1,
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 11,
+    borderWidth: 1.5,
     borderColor: Colors.primary,
-    backgroundColor: Colors.primarySoft,
+    backgroundColor: Colors.surface,
   },
-  mobileChatText: { color: Colors.primary, fontWeight: '700', fontSize: 13.5 },
-  mobilePrimaryBtn: { flex: 1, backgroundColor: Colors.primary, paddingVertical: 13, borderRadius: 10, alignItems: 'center' },
-  mainBtnText: { color: Colors.surface, fontWeight: '700', fontSize: 14.5 },
+  mobileChatText: { fontSize: 13.5, fontWeight: '700', color: Colors.primary },
+  mobilePrimaryBtn: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+    paddingVertical: 14,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
-  // Gaya Modal Barter & Donasi
+  // Modal Styles
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(26, 10, 14, 0.56)',
+    backgroundColor: 'rgba(26, 12, 16, 0.52)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
   },
   modalCard: {
     width: '100%',
+    maxWidth: 480,
     backgroundColor: Colors.surface,
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 18,
     borderWidth: 1,
     borderColor: Colors.hairline,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 10,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingBottom: 12,
+    gap: 10,
+    marginBottom: 12,
+    paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: Colors.hairline,
   },
-  modalTitle: { fontFamily: Fonts.serif, fontSize: 19, fontWeight: '700', color: Colors.primary },
-  modalSub: { fontSize: 12.5, color: Colors.inkMuted, marginTop: 2 },
-  modalSectionLabel: { fontSize: 12.5, fontWeight: '700', color: Colors.ink, marginTop: 14, marginBottom: 6 },
+  modalTitle: { fontFamily: Fonts.serif, fontSize: 18, fontWeight: '700', color: Colors.ink },
+  modalSub: { fontSize: 12, color: Colors.inkMuted, marginTop: 2 },
+  modalSectionLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.ink,
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  emptyOfferBox: {
+    backgroundColor: Colors.background,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+  },
+  emptyOfferTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.ink,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  emptyOfferSub: {
+    fontSize: 12,
+    color: Colors.inkMuted,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  goSellBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 9,
+  },
+  goSellBtnText: { fontSize: 12, fontWeight: '700', color: Colors.surface },
   offerList: { gap: 8 },
   offerCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 10,
-    borderRadius: 9,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.hairline,
     backgroundColor: Colors.background,
@@ -916,99 +1153,80 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.primarySoft,
   },
-  offerThumb: { width: 46, height: 52, borderRadius: 6, backgroundColor: Colors.surface },
-  offerTitle: { fontSize: 13.5, fontWeight: '700', color: Colors.ink },
-  offerMeta: { fontSize: 11.5, color: Colors.inkMuted, marginTop: 2 },
-  emptyOfferBox: {
-    alignItems: 'center',
-    padding: 16,
-    borderRadius: 10,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: Colors.primary,
-    gap: 6,
-  },
-  emptyOfferTitle: { fontSize: 13, fontWeight: '700', color: Colors.ink, textAlign: 'center' },
-  emptyOfferSub: { fontSize: 12, color: Colors.inkMuted, textAlign: 'center', lineHeight: 17 },
-  goSellBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+  offerThumb: {
+    width: 46,
+    height: 46,
     borderRadius: 8,
-    marginTop: 6,
+    backgroundColor: Colors.surfaceAlt,
   },
-  goSellBtnText: { color: Colors.surface, fontSize: 12.5, fontWeight: '700' },
+  offerTitle: { fontSize: 13, fontWeight: '700', color: Colors.ink },
+  offerMeta: { fontSize: 11, color: Colors.inkMuted, marginTop: 2 },
   modalInput: {
     backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.hairline,
-    borderRadius: 8,
-    padding: 11,
-    fontSize: 13.5,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
     color: Colors.ink,
-  },
-  donationItemPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 11,
-    marginTop: 12,
-    borderRadius: 9,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
   },
   summaryBox: {
     backgroundColor: Colors.background,
-    borderRadius: 9,
+    borderRadius: 10,
     padding: 12,
+    gap: 6,
     borderWidth: 1,
     borderColor: Colors.hairline,
-    gap: 6,
   },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   summaryKey: { fontSize: 12, color: Colors.inkMuted },
-  summaryVal: { fontSize: 12.5, fontWeight: '700', color: Colors.ink, flexShrink: 1, textAlign: 'right' },
+  summaryVal: { fontSize: 12, fontWeight: '700', color: Colors.ink, flexShrink: 1, textAlign: 'right' },
   modalErrorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 8,
     backgroundColor: Colors.errorBg,
     borderWidth: 1,
     borderColor: Colors.errorBorder,
+    padding: 10,
+    borderRadius: 9,
+    marginTop: 10,
   },
-  modalErrorText: { flex: 1, fontSize: 12, fontWeight: '600', color: Colors.errorText },
+  modalErrorText: { fontSize: 12, color: Colors.errorText, flex: 1 },
   modalFooter: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 16,
+    marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
   },
   modalCancelBtn: {
-    paddingHorizontal: 16,
+    flex: 1,
     paddingVertical: 12,
-    borderRadius: 9,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.hairline,
-    backgroundColor: Colors.background,
     alignItems: 'center',
   },
   modalCancelText: { fontSize: 13, fontWeight: '700', color: Colors.inkMuted },
   modalSubmitBtn: {
-    flex: 1,
+    flex: 1.4,
     paddingVertical: 12,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: Colors.primary,
     alignItems: 'center',
   },
-  modalSubmitText: { fontSize: 13.5, fontWeight: '700', color: Colors.surface },
+  modalSubmitText: { fontSize: 13, fontWeight: '700', color: Colors.surface },
+  donationItemPreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.background,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+  },
 });

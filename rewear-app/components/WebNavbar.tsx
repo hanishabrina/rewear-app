@@ -1,4 +1,5 @@
 ﻿import { Ionicons } from '@expo/vector-icons';
+import { useIsFocused } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -238,27 +239,12 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     startEditing,
   } = useStore();
   const { isWide } = useResponsive();
+  const isFocused = useIsFocused();
   const [mounted, setMounted] = useState(false);
-  const [isFocused, setIsFocused] = useState<boolean>(() =>
-    navigation?.isFocused ? navigation.isFocused() : true
-  );
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  useEffect(() => {
-    if (!navigation?.addListener) return;
-    if (navigation?.isFocused) {
-      setIsFocused(navigation.isFocused());
-    }
-    const unsubFocus = navigation.addListener('focus', () => setIsFocused(true));
-    const unsubBlur = navigation.addListener('blur', () => setIsFocused(false));
-    return () => {
-      unsubFocus?.();
-      unsubBlur?.();
-    };
-  }, [navigation]);
 
   const rawHandle =
     (currentUser as any)?.username ||
@@ -409,7 +395,7 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     );
   }
 
-  // KOMPONEN BOTTOM NAVIGATION BAR UNTUK HP (HANYA DIRENDER PADA LAYAR YANG SEDANG AKTIF)
+  // KOMPONEN BOTTOM NAVIGATION BAR UNTUK HP (HANYA MUNCUL DI TAB UTAMA YANG SEDANG AKTIF)
   const bottomBarElement = isFocused ? (
     <View
       style={[
