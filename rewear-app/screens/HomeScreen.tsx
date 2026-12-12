@@ -19,7 +19,7 @@ import {
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
-import { Colors, Fonts, StatusBarInset } from '../constants/theme';
+import { Colors, Fonts } from '../constants/theme';
 import { useStore } from '../context/StoreContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { Product } from '../types/rewear';
@@ -185,10 +185,8 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const {
     currentUser,
-    logoutUser,
     products,
     categories,
-    orders,
     savedIds,
     toggleSaved,
     startEditing,
@@ -197,8 +195,6 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     flash,
     setFlash,
     fetchProducts,
-    unreadChatCount,
-    openChatInbox,
   } = useStore();
   const { isWide, numColumns } = useResponsive();
   const [selectedCat, setSelectedCat] = useState('Semua');
@@ -207,7 +203,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 
   const webScrollRef = useRef<any>(null);
   const mobileListRef = useRef<any>(null);
-  const [catalogY, setCatalogY] = useState<number>(480);
+  const [catalogY, setCatalogY] = useState<number>(520);
 
   const handleSelectCategory = async (cat: string) => {
     setSelectedCat(cat);
@@ -233,21 +229,6 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     scrollToCatalog();
   };
 
-  const handleMobileAuthPress = async () => {
-    if (currentUser) {
-      await logoutUser();
-      return;
-    }
-    const routeNames: string[] = navigation.getState?.()?.routeNames || [];
-    if (routeNames.includes('Auth')) {
-      navigation.navigate('Auth');
-    } else if (routeNames.includes('Login')) {
-      navigation.navigate('Login');
-    } else {
-      await logoutUser();
-    }
-  };
-
   const visibleProducts = products.filter(
     (p) => modeFilter === 'Semua' || p.txType === modeFilter
   );
@@ -259,11 +240,10 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const renderBoutiqueHero = () => (
     <View style={[styles.heroOuterWrap, !isWide && styles.heroOuterWrapMobile]}>
       <View style={[styles.heroCard, !isWide && styles.heroCardMobile]}>
-        {/* Dekorasi lingkaran lembut di sudut */}
         <View style={styles.heroBlobRight} pointerEvents="none" />
         <View style={styles.heroBlobLeft} pointerEvents="none" />
 
-        <View style={[styles.heroContentRow, !isWide && { flexDirection: 'column', gap: 18 }]}>
+        <View style={[styles.heroContentRow, !isWide && { flexDirection: 'column', gap: 20 }]}>
           {/* Kolom Kiri: Sapaan santai ala toko baju preloved */}
           <View style={styles.heroTextCol}>
             <View style={styles.heroPillBadge}>
@@ -275,7 +255,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
               </Text>
             </View>
 
-            <Text style={[styles.heroHeadline, !isWide && { fontSize: 28, lineHeight: 35 }]}>
+            <Text style={[styles.heroHeadline, !isWide && { fontSize: 27, lineHeight: 34 }]}>
               Lemari baru,{'\n'}
               <Text style={styles.heroHeadlineAccent}>nggak harus beli baru.</Text>
             </Text>
@@ -320,132 +300,133 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             </View>
           </View>
 
-          {/* Kolom Kanan (Web): Kartu Lookbook Pilihan dari Rak */}
-          {isWide && (
-            <View style={styles.lookbookCol}>
-              {featuredLooks.length > 0 ? (
-                <View style={styles.lookbookStack}>
-                  {featuredLooks.map((item, idx) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      activeOpacity={0.9}
-                      onPress={() => navigation.navigate('Detail', { product: item })}
-                      style={[
-                        styles.lookbookCard,
-                        idx === 0
+          {/* Kolom Kanan (Desktop & HP): Kartu Lookbook Pilihan dari Rak */}
+          <View style={[styles.lookbookCol, !isWide && { width: '100%', paddingRight: 0 }]}>
+            {featuredLooks.length > 0 ? (
+              <View style={[styles.lookbookStack, !isWide && styles.lookbookStackMobile]}>
+                {featuredLooks.map((item, idx) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.9}
+                    onPress={() => navigation.navigate('Detail', { product: item })}
+                    style={[
+                      styles.lookbookCard,
+                      !isWide && styles.lookbookCardMobile,
+                      isWide
+                        ? idx === 0
                           ? { transform: [{ rotate: '-2.5deg' }], zIndex: 2 }
                           : {
                               transform: [{ rotate: '3deg' }],
                               marginTop: 22,
                               marginLeft: -16,
                               zIndex: 1,
-                            },
-                      ]}
-                    >
-                      <View style={styles.lookbookImgWrap}>
-                        <Image
-                          source={{ uri: item.image }}
-                          style={styles.lookbookImg}
-                          resizeMode="contain"
-                        />
-                        <View
-                          style={[
-                            styles.lookbookTag,
-                            {
-                              backgroundColor:
-                                item.txType === 'Tukar'
-                                  ? Colors.badgeTukar
-                                  : item.txType === 'Donasi'
-                                  ? Colors.badgeDonasi
-                                  : Colors.primary,
-                            },
-                          ]}
-                        >
-                          <Text style={styles.lookbookTagText}>
-                            {item.txType === 'Jual'
-                              ? `Rp${item.price.toLocaleString('id-ID')}`
-                              : item.txType}
-                          </Text>
-                        </View>
+                            }
+                        : idx === 0
+                        ? { transform: [{ rotate: '-1.5deg' }] }
+                        : { transform: [{ rotate: '1.5deg' }], marginTop: 10 },
+                    ]}
+                  >
+                    <View style={[styles.lookbookImgWrap, !isWide && { height: 120 }]}>
+                      <Image
+                        source={{ uri: item.image }}
+                        style={styles.lookbookImg}
+                        resizeMode="contain"
+                      />
+                      <View
+                        style={[
+                          styles.lookbookTag,
+                          {
+                            backgroundColor:
+                              item.txType === 'Tukar'
+                                ? Colors.badgeTukar
+                                : item.txType === 'Donasi'
+                                ? Colors.badgeDonasi
+                                : Colors.primary,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.lookbookTagText}>
+                          {item.txType === 'Jual'
+                            ? `Rp${item.price.toLocaleString('id-ID')}`
+                            : item.txType}
+                        </Text>
                       </View>
-                      <Text style={styles.lookbookTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.lookbookMeta} numberOfLines={1}>
-                        Size {item.size} · {item.seller}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ) : (
-                <View style={styles.lookbookPlaceholder}>
-                  <Ionicons name="shirt-outline" size={34} color={Colors.primary} />
-                  <Text style={styles.lookbookPlaceholderText}>Kurasi Lemari Harian</Text>
-                </View>
-              )}
-            </View>
-          )}
+                    </View>
+                    <Text style={styles.lookbookTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.lookbookMeta} numberOfLines={1}>
+                      Size {item.size} · {item.seller}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.lookbookPlaceholder}>
+                <Ionicons name="shirt-outline" size={34} color={Colors.primary} />
+                <Text style={styles.lookbookPlaceholderText}>Kurasi Lemari Harian</Text>
+              </View>
+            )}
+          </View>
         </View>
       </View>
 
-      {/* 3 Kartu Mode Santai (Klik untuk langsung filter katalog) */}
-      {isWide && (
-        <View style={styles.quickModeGrid}>
-          <TouchableOpacity
-            activeOpacity={0.86}
-            onPress={() => handleQuickModeSelect('Jual')}
-            style={[
-              styles.quickModeCard,
-              modeFilter === 'Jual' && styles.quickModeCardActive,
-            ]}
-          >
-            <View style={[styles.quickModeIconBox, { backgroundColor: Colors.primary }]}>
-              <Ionicons name="pricetag-outline" size={17} color={Colors.surface} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.quickModeTitle}>Thrifting / Beli</Text>
-              <Text style={styles.quickModeSub}>Outfit kece dengan harga ramah kantong.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
-          </TouchableOpacity>
+      {/* 3 Kartu Mode Santai (Tampil di Desktop & HP) */}
+      <View style={[styles.quickModeGrid, !isWide && { flexDirection: 'column', gap: 10 }]}>
+        <TouchableOpacity
+          activeOpacity={0.86}
+          onPress={() => handleQuickModeSelect('Jual')}
+          style={[
+            styles.quickModeCard,
+            modeFilter === 'Jual' && styles.quickModeCardActive,
+          ]}
+        >
+          <View style={[styles.quickModeIconBox, { backgroundColor: Colors.primary }]}>
+            <Ionicons name="pricetag-outline" size={17} color={Colors.surface} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.quickModeTitle}>Thrifting / Beli</Text>
+            <Text style={styles.quickModeSub}>Outfit kece dengan harga ramah kantong.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.86}
-            onPress={() => handleQuickModeSelect('Tukar')}
-            style={[
-              styles.quickModeCard,
-              modeFilter === 'Tukar' && styles.quickModeCardActive,
-            ]}
-          >
-            <View style={[styles.quickModeIconBox, { backgroundColor: Colors.badgeTukar }]}>
-              <Ionicons name="swap-horizontal-outline" size={17} color={Colors.surface} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.quickModeTitle}>Tukar Koleksi</Text>
-              <Text style={styles.quickModeSub}>Bosen sama isi lemari? Barter aja!</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
-          </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.86}
+          onPress={() => handleQuickModeSelect('Tukar')}
+          style={[
+            styles.quickModeCard,
+            modeFilter === 'Tukar' && styles.quickModeCardActive,
+          ]}
+        >
+          <View style={[styles.quickModeIconBox, { backgroundColor: Colors.badgeTukar }]}>
+            <Ionicons name="swap-horizontal-outline" size={17} color={Colors.surface} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.quickModeTitle}>Tukar Koleksi</Text>
+            <Text style={styles.quickModeSub}>Bosen sama isi lemari? Barter aja!</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.86}
-            onPress={() => handleQuickModeSelect('Donasi')}
-            style={[
-              styles.quickModeCard,
-              modeFilter === 'Donasi' && styles.quickModeCardActive,
-            ]}
-          >
-            <View style={[styles.quickModeIconBox, { backgroundColor: Colors.badgeDonasi }]}>
-              <Ionicons name="heart-outline" size={17} color={Colors.surface} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.quickModeTitle}>Berbagi / Donasi</Text>
-              <Text style={styles.quickModeSub}>Baju gratis buat yang lagi butuh.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
-          </TouchableOpacity>
-        </View>
-      )}
+        <TouchableOpacity
+          activeOpacity={0.86}
+          onPress={() => handleQuickModeSelect('Donasi')}
+          style={[
+            styles.quickModeCard,
+            modeFilter === 'Donasi' && styles.quickModeCardActive,
+          ]}
+        >
+          <View style={[styles.quickModeIconBox, { backgroundColor: Colors.badgeDonasi }]}>
+            <Ionicons name="heart-outline" size={17} color={Colors.surface} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.quickModeTitle}>Berbagi / Donasi</Text>
+            <Text style={styles.quickModeSub}>Baju gratis buat yang lagi butuh.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={Colors.inkMuted} />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 
@@ -479,15 +460,12 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           contentContainerStyle={{ paddingTop: 100, paddingBottom: 64 }}
           showsVerticalScrollIndicator={true}
         >
-          {/* Boutique Welcome Hero */}
           {renderBoutiqueHero()}
 
-          {/* Catalog Workspace */}
           <View
             onLayout={(e) => setCatalogY(e.nativeEvent.layout.y - 84)}
             style={styles.webWorkspace}
           >
-            {/* Left Frosted Glass Sidebar */}
             <View style={styles.webSidebar}>
               <TouchableOpacity
                 style={styles.sidebarUploadBtn}
@@ -538,7 +516,6 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
               </GlassView>
             </View>
 
-            {/* Right Product Grid */}
             <View style={styles.webMainCol}>
               {flash && (
                 <View
@@ -632,7 +609,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     );
   }
 
-  // MOBILE LAYOUT
+  // MOBILE LAYOUT (DENGAN MENU & FITUR LENGKAP SEPERTI DESKTOP)
   const renderMobileHeader = () => (
     <View>
       {renderBoutiqueHero()}
@@ -658,10 +635,30 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
       )}
 
+      {/* Header Etalase Preloved seperti di Desktop */}
       <View
         onLayout={(e) => setCatalogY(e.nativeEvent.layout.y)}
-        style={styles.catRow}
+        style={styles.mobileCatalogHeader}
       >
+        <View style={{ flex: 1 }}>
+          <Text style={styles.webCatalogEyebrow}>ETALASE PRELOVED</Text>
+          <Text style={[styles.webCatalogTitle, { fontSize: 20 }]}>
+            {selectedCat === 'Semua' ? 'Lagi Hangat di Rak' : selectedCat}
+          </Text>
+          <Text style={styles.webCatalogSub}>
+            Ada {visibleProducts.length} item kece · Filter: {modeFilter}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.webSearchShortcut}
+          onPress={() => navigation.navigate('Explore')}
+        >
+          <Ionicons name="search-outline" size={15} color={Colors.primary} />
+          <Text style={styles.webSearchShortcutText}>Cari Outfit</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.catRow}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -702,57 +699,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   return (
     <SmoothView style={styles.container}>
       <Container style={{ flex: 1, minHeight: 0 }}>
-        <GlassView
-          variant="white"
-          intensity={80}
-          style={[
-            styles.mobileGlassHeader,
-            { paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 10 },
-          ]}
-        >
-          <Text style={styles.mobileBrand}>ReWear</Text>
-          <View style={styles.mobileHeaderRight}>
-            <TouchableOpacity style={styles.headerActionBtn} onPress={openChatInbox}>
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={Colors.primary} />
-              {unreadChatCount > 0 && (
-                <View style={styles.badgeDot}>
-                  <Text style={styles.badgeDotText}>{unreadChatCount}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              onPress={() => navigation.navigate('Explore')}
-            >
-              <Ionicons name="search-outline" size={18} color={Colors.primary} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              onPress={() => navigation.navigate('Orders')}
-            >
-              <Ionicons name="bag-outline" size={18} color={Colors.primary} />
-              {orders.length > 0 && (
-                <View style={styles.badgeDot}>
-                  <Text style={styles.badgeDotText}>{orders.length}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.mobileAuthBtn}
-              activeOpacity={0.85}
-              onPress={handleMobileAuthPress}
-            >
-              <Ionicons
-                name={currentUser ? 'log-out-outline' : 'log-in-outline'}
-                size={16}
-                color={Colors.primary}
-              />
-              <Text style={styles.mobileAuthBtnText}>
-                {currentUser ? 'Keluar' : 'Masuk'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </GlassView>
+        <WebNavbar navigation={navigation} activeRoute="Home" />
 
         {loading && !refreshing ? (
           <View style={styles.centerBox}>
@@ -760,7 +707,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             <Text style={styles.mutedText}>Menyiapkan rak pakaian...</Text>
           </View>
         ) : error ? (
-          <View style={[styles.errorBox, { marginTop: 80 }]}>
+          <View style={[styles.errorBox, { marginTop: 24 }]}>
             <Text style={styles.errorText}>{error}</Text>
             <TouchableOpacity style={styles.retryBtn} onPress={() => fetchProducts(selectedCat)}>
               <Text style={styles.retryText}>Muat Ulang</Text>
@@ -782,7 +729,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             renderItem={renderCard}
             columnWrapperStyle={{ justifyContent: 'flex-start', gap: 12, paddingHorizontal: 16 }}
             contentContainerStyle={{
-              paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 60,
+              paddingTop: 12,
               paddingBottom: 96,
             }}
             showsVerticalScrollIndicator={true}
@@ -813,8 +760,8 @@ const styles = StyleSheet.create({
   },
   heroOuterWrapMobile: {
     paddingHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 12,
+    marginTop: 4,
+    marginBottom: 16,
   },
   heroCard: {
     backgroundColor: '#FFFDFB',
@@ -900,16 +847,16 @@ const styles = StyleSheet.create({
   heroActionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 22,
+    gap: 10,
+    marginTop: 20,
   },
   primaryShopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
     backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
     borderRadius: 999,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 5 },
@@ -919,7 +866,7 @@ const styles = StyleSheet.create({
   },
   primaryShopBtnText: {
     color: Colors.surface,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   secondaryShopBtn: {
@@ -929,13 +876,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: 'rgba(89, 22, 34, 0.25)',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
     borderRadius: 999,
   },
   secondaryShopBtnText: {
     color: Colors.primary,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   heroMiniStats: {
@@ -943,7 +890,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 10,
-    marginTop: 18,
+    marginTop: 16,
   },
   miniStatChip: {
     flexDirection: 'row',
@@ -969,7 +916,7 @@ const styles = StyleSheet.create({
     color: Colors.inkMuted,
   },
 
-  // Boutique Lookbook Preview Stack (Right Side on Web)
+  // Boutique Lookbook Preview Stack (Desktop & Mobile)
   lookbookCol: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -978,6 +925,11 @@ const styles = StyleSheet.create({
   lookbookStack: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+  },
+  lookbookStackMobile: {
+    width: '100%',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   lookbookCard: {
     width: 182,
@@ -991,6 +943,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 14,
     elevation: 4,
+  },
+  lookbookCardMobile: {
+    flex: 1,
+    width: undefined,
+    padding: 8,
   },
   lookbookImgWrap: {
     height: 156,
@@ -1140,6 +1097,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.hairline,
   },
+  mobileCatalogHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairline,
+  },
   webCatalogEyebrow: {
     fontSize: 10,
     letterSpacing: 1.5,
@@ -1162,11 +1129,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.82)',
     borderWidth: 1,
     borderColor: Colors.glassBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderRadius: 10,
   },
-  webSearchShortcutText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
+  webSearchShortcutText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
   emptyCatalogBox: {
     backgroundColor: Colors.surface,
     borderRadius: 16,
@@ -1191,66 +1158,12 @@ const styles = StyleSheet.create({
     maxWidth: 340,
   },
 
-  // Mobile Glass Header
-  mobileGlassHeader: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 30,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingBottom: 10,
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.glassHairline,
-  },
-  mobileBrand: { fontFamily: Fonts.serif, fontSize: 22, fontWeight: '700', color: Colors.primary },
-  mobileHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headerActionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(89, 22, 34, 0.09)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mobileAuthBtn: {
-    height: 34,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: 'rgba(89, 22, 34, 0.09)',
-    borderWidth: 1,
-    borderColor: 'rgba(89, 22, 34, 0.18)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  mobileAuthBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  badgeDot: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    backgroundColor: Colors.primary,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  badgeDotText: { color: Colors.surface, fontSize: 9, fontWeight: '700' },
   flashBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginHorizontal: 16,
-    marginTop: 10,
+    marginBottom: 12,
     padding: 11,
     borderRadius: 10,
     borderWidth: 1,

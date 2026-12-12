@@ -14,7 +14,7 @@ import {
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
-import { Colors, Fonts, StatusBarInset } from '../constants/theme';
+import { Colors, Fonts } from '../constants/theme';
 import { useStore } from '../context/StoreContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { Product } from '../types/rewear';
@@ -29,14 +29,6 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
   const [mode, setMode] = useState<'Semua' | 'Jual' | 'Tukar' | 'Donasi'>('Semua');
   const [sizeFilter, setSizeFilter] = useState<'Semua' | 'S' | 'M' | 'L' | 'XL' | 'All Size'>('Semua');
   const [sortBy, setSortBy] = useState<'default' | 'priceAsc' | 'priceDesc'>('default');
-
-  const handleBackToCatalog = () => {
-    if (navigation?.canGoBack?.()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate('Home');
-    }
-  };
 
   const filtered = products
     .filter((p) => {
@@ -126,31 +118,7 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
 
   const renderFilterControls = () => (
     <View style={[styles.topInner, isWide && { maxWidth: 1200, alignSelf: 'center' }]}>
-      {!isWide && (
-        <View style={styles.mobileNavHeader}>
-          <TouchableOpacity
-            style={styles.mobileBackBtn}
-            activeOpacity={0.8}
-            onPress={handleBackToCatalog}
-          >
-            <Ionicons name="arrow-back" size={17} color={Colors.primary} />
-            <Text style={styles.mobileBackBtnText}>Kembali</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.mobileHeading} numberOfLines={1}>
-            Cari & Filter
-          </Text>
-
-          <TouchableOpacity
-            style={styles.mobileCatalogBtn}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('Home')}
-          >
-            <Ionicons name="grid-outline" size={14} color={Colors.primary} />
-            <Text style={styles.mobileCatalogBtnText}>Katalog</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      {!isWide && <Text style={styles.mobileHeading}>Cari & Filter</Text>}
 
       <View style={styles.searchBox}>
         <Ionicons name="search-outline" size={18} color={Colors.inkMuted} />
@@ -212,7 +180,8 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
     <SmoothView style={styles.container}>
       <View style={styles.ambientOrbTop} pointerEvents="none" />
       <Container style={{ flex: 1, minHeight: 0 }}>
-        {isWide && <WebNavbar navigation={navigation} activeRoute="Explore" />}
+        {/* Navbar permanen di Desktop maupun HP */}
+        <WebNavbar navigation={navigation} activeRoute="Explore" />
 
         {isWide ? (
           <View style={styles.webFilterBar}>
@@ -221,11 +190,7 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
             </GlassView>
           </View>
         ) : (
-          <GlassView
-            variant="white"
-            intensity={80}
-            style={[styles.mobileTopArea, { paddingTop: (Platform.OS === 'web' ? 0 : StatusBarInset) + 12 }]}
-          >
+          <GlassView variant="white" intensity={80} style={styles.mobileTopArea}>
             {renderFilterControls()}
           </GlassView>
         )}
@@ -285,6 +250,7 @@ const styles = StyleSheet.create({
   },
   mobileTopArea: {
     paddingHorizontal: 16,
+    paddingTop: 12,
     paddingBottom: 14,
     borderWidth: 0,
     borderBottomWidth: 1,
@@ -292,51 +258,7 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   topInner: { width: '100%' },
-  mobileNavHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 12,
-  },
-  mobileBackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  mobileBackBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  mobileHeading: {
-    fontFamily: Fonts.serif,
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.primary,
-    textAlign: 'center',
-    flex: 1,
-  },
-  mobileCatalogBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  mobileCatalogBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
+  mobileHeading: { fontFamily: Fonts.serif, fontSize: 20, fontWeight: '700', color: Colors.primary, marginBottom: 10 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
