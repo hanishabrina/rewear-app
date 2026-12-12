@@ -7,7 +7,7 @@ import { useStore } from '../context/StoreContext';
 export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
   const { orders, startEditing } = useStore();
 
-  // Sembunyikan bottom bar saat membuka Detail Produk agar tombol Beli/Tukar/Donasi tidak tertutup
+  // Sembunyikan bottom bar saat membuka Detail Produk agar tombol transaksi tidak tertutup
   const currentTabRoute = state.routes[state.index];
   const nestedState = currentTabRoute?.state as any;
   const nestedRouteName = nestedState?.routes?.[nestedState.index ?? 0]?.name;
@@ -44,6 +44,7 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
 
   return (
     <View
+      pointerEvents="auto"
       style={[
         styles.bottomBar,
         Platform.OS === 'web' && ({ touchAction: 'manipulation', userSelect: 'none' } as any),
@@ -134,6 +135,9 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bottomBar: {
+    position: 'relative',
+    zIndex: 100,
+    elevation: 16,
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-around',
@@ -143,7 +147,6 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: Platform.OS === 'ios' ? 20 : 10,
     paddingHorizontal: 6,
-    zIndex: 30,
   },
   tabItem: {
     flex: 1,
