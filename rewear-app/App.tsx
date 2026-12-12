@@ -87,7 +87,16 @@ export default function App() {
       <View
         style={
           Platform.OS === 'web'
-            ? ({ height: '100vh', width: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column' } as any)
+            ? ({
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+              } as any)
             : { flex: 1 }
         }
       >
