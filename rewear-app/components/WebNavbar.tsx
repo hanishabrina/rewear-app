@@ -1,9 +1,7 @@
 ﻿import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -25,6 +23,25 @@ if (Platform.OS === 'web') {
   }
 }
 
+// Pengunci tunggal agar tidak pernah ada dua bottom navbar yang bertumpuk di document.body
+let navbarInstanceCounter = 0;
+let currentOwnerId: number | null = null;
+const ownerListeners = new Set<(id: number | null) => void>();
+
+function claimNavbarOwner(id: number) {
+  if (currentOwnerId !== id) {
+    currentOwnerId = id;
+    ownerListeners.forEach((fn) => fn(id));
+  }
+}
+
+function releaseNavbarOwner(id: number) {
+  if (currentOwnerId === id) {
+    currentOwnerId = null;
+    ownerListeners.forEach((fn) => fn(null));
+  }
+}
+
 interface WebNavbarProps {
   navigation: any;
   activeRoute?: string;
@@ -39,196 +56,6 @@ interface MobileTabConfig {
   badge?: number;
 }
 
-const AnimatedMobileTabItem: React.FC<{
-  tab: MobileTabConfig;
-  isActive: boolean;
-  onPress: () => void;
-}> = ({ tab, isActive, onPress }) => {
-  const pressScale = useRef(new Animated.Value(1)).current;
-  const activeAnim = useRef(new Animated.Value(isActive ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.spring(activeAnim, {
-      toValue: isActive ? 1 : 0,
-      friction: 7,
-      tension: 140,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [isActive]);
-
-  const handlePressIn = () => {
-    Animated.spring(pressScale, {
-      toValue: 0.9,
-      friction: 7,
-      tension: 180,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(pressScale, {
-      toValue: 1,
-      friction: 6,
-      tension: 160,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  };
-
-  const iconLift = activeAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -2],
-  });
-
-  const iconScale = activeAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.1],
-  });
-
-  const indicatorScale = activeAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.01, 1],
-  });
-
-  if (tab.isCenterAction) {
-    return (
-      <Pressable
-        style={styles.bottomNavItem}
-        onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-      >
-        <Animated.View
-          style={{
-            alignItems: 'center',
-            transform: [{ scale: pressScale }],
-          }}
-        >
-          <Animated.View
-            style={[
-              styles.centerUploadCircle,
-              isActive && styles.centerUploadCircleActive,
-              { transform: [{ scale: iconScale }] },
-            ]}
-          >
-            <Ionicons name={isActive ? 'checkmark' : 'add'} size={22} color={Colors.surface} />
-          </Animated.View>
-          <Text
-            style={[
-              styles.bottomNavLabel,
-              isActive && styles.bottomNavLabelActive,
-            ]}
-          >
-            {tab.label}
-          </Text>
-        </Animated.View>
-      </Pressable>
-    );
-  }
-
-  return (
-    <Pressable
-      style={styles.bottomNavItem}
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-    >
-      <Animated.View
-        style={[
-          styles.bottomTabPill,
-          isActive && styles.bottomTabPillActive,
-          { transform: [{ scale: pressScale }] },
-        ]}
-      >
-        <Animated.View
-          style={[
-            styles.bottomIconWrap,
-            { transform: [{ translateY: iconLift }, { scale: iconScale }] },
-          ]}
-        >
-          <Ionicons
-            name={isActive ? tab.activeIcon : tab.icon}
-            size={20}
-            color={isActive ? Colors.primary : Colors.inkMuted}
-          />
-          {typeof tab.badge === 'number' && tab.badge > 0 && (
-            <View style={styles.bottomTabBadge}>
-              <Text style={styles.bottomTabBadgeText}>{tab.badge}</Text>
-            </View>
-          )}
-        </Animated.View>
-
-        <Text
-          style={[
-            styles.bottomNavLabel,
-            isActive && styles.bottomNavLabelActive,
-          ]}
-          numberOfLines={1}
-        >
-          {tab.label}
-        </Text>
-
-        <Animated.View
-          style={[
-            styles.activeIndicatorBar,
-            {
-              opacity: activeAnim,
-              transform: [{ scaleX: indicatorScale }],
-            },
-          ]}
-        />
-      </Animated.View>
-    </Pressable>
-  );
-};
-
-const AnimatedDesktopTabItem: React.FC<{
-  label: string;
-  isActive: boolean;
-  onPress: () => void;
-}> = ({ label, isActive, onPress }) => {
-  const scale = useRef(new Animated.Value(1)).current;
-
-  const animateScale = (toValue: number) => {
-    Animated.timing(scale, {
-      toValue,
-      duration: 140,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  };
-
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={() => animateScale(0.95)}
-      onPressOut={() => animateScale(1)}
-      {...(Platform.OS === 'web'
-        ? {
-            onHoverIn: () => animateScale(1.03),
-            onHoverOut: () => animateScale(1),
-          }
-        : {})}
-    >
-      <Animated.View
-        style={[
-          styles.desktopMenuBtn,
-          isActive && styles.desktopMenuBtnActive,
-          { transform: [{ scale }] },
-        ]}
-      >
-        <Text
-          style={[
-            styles.desktopMenuText,
-            isActive && styles.desktopMenuTextActive,
-          ]}
-        >
-          {label}
-        </Text>
-      </Animated.View>
-    </Pressable>
-  );
-};
-
 export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavbarProps) {
   const {
     currentUser,
@@ -241,10 +68,26 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   const { isWide } = useResponsive();
   const isFocused = useIsFocused();
   const [mounted, setMounted] = useState(false);
+  const [instanceId] = useState(() => ++navbarInstanceCounter);
+  const [ownerId, setOwnerId] = useState<number | null>(currentOwnerId);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    const listener = (id: number | null) => setOwnerId(id);
+    ownerListeners.add(listener);
+
+    if (isFocused) {
+      claimNavbarOwner(instanceId);
+    }
+
+    return () => {
+      ownerListeners.delete(listener);
+      releaseNavbarOwner(instanceId);
+    };
+  }, [isFocused, instanceId]);
 
   const rawHandle =
     (currentUser as any)?.username ||
@@ -252,6 +95,8 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   const userHandle = rawHandle ? `@${rawHandle}` : 'Profil';
 
   const navigateToTab = (routeName: string) => {
+    if (routeName === activeRoute) return;
+
     if (routeName === 'Sell') {
       startEditing(null);
     }
@@ -276,6 +121,16 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   const handleAuthAction = async () => {
     if (currentUser) {
       await logoutUser();
+
+      const rootNav = navigation?.getParent?.() || navigation;
+      const routeNames: string[] = rootNav?.getState?.()?.routeNames || [];
+      if (routeNames.includes('Auth')) {
+        rootNav.reset({ index: 0, routes: [{ name: 'Auth' }] });
+      } else if (routeNames.includes('Login')) {
+        rootNav.reset({ index: 0, routes: [{ name: 'Login' }] });
+      } else if (routeNames.includes('Home')) {
+        rootNav.navigate('Home');
+      }
       return;
     }
     navigateToTab('Auth');
@@ -338,14 +193,26 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
           </TouchableOpacity>
 
           <View style={styles.desktopMenuRow}>
-            {desktopTabs.map((tab) => (
-              <AnimatedDesktopTabItem
-                key={tab.key}
-                label={tab.label}
-                isActive={activeRoute === tab.key}
-                onPress={() => navigateToTab(tab.key)}
-              />
-            ))}
+            {desktopTabs.map((tab) => {
+              const isActive = activeRoute === tab.key;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  style={[styles.desktopMenuBtn, isActive && styles.desktopMenuBtnActive]}
+                  activeOpacity={0.8}
+                  onPress={() => navigateToTab(tab.key)}
+                >
+                  <Text
+                    style={[
+                      styles.desktopMenuText,
+                      isActive && styles.desktopMenuTextActive,
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           <View style={styles.desktopActionsRow}>
@@ -395,22 +262,100 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     );
   }
 
-  // KOMPONEN BOTTOM NAVIGATION BAR UNTUK HP (HANYA MUNCUL DI TAB UTAMA YANG SEDANG AKTIF)
-  const bottomBarElement = isFocused ? (
+  const isOwner = isFocused && ownerId === instanceId;
+
+  const bottomBarElement = isOwner ? (
     <View
       style={[
         styles.bottomNavBar,
-        Platform.OS === 'web' && ({ position: 'fixed', zIndex: 9999 } as any),
+        Platform.OS === 'web' &&
+          ({
+            position: 'fixed',
+            zIndex: 9999,
+            touchAction: 'manipulation',
+            userSelect: 'none',
+          } as any),
       ]}
     >
-      {mobileBottomTabs.map((tab) => (
-        <AnimatedMobileTabItem
-          key={tab.key}
-          tab={tab}
-          isActive={activeRoute === tab.key}
-          onPress={() => navigateToTab(tab.key)}
-        />
-      ))}
+      {mobileBottomTabs.map((tab) => {
+        const isActive = activeRoute === tab.key;
+
+        if (tab.isCenterAction) {
+          return (
+            <Pressable
+              key={tab.key}
+              style={({ pressed }) => [
+                styles.bottomNavItem,
+                Platform.OS === 'web' && ({ cursor: 'pointer', touchAction: 'manipulation' } as any),
+                pressed && { opacity: 0.8, transform: [{ scale: 0.94 }] },
+              ]}
+              onPress={() => navigateToTab(tab.key)}
+            >
+              <View
+                style={[
+                  styles.centerUploadCircle,
+                  isActive && styles.centerUploadCircleActive,
+                ]}
+              >
+                <Ionicons name={isActive ? 'checkmark' : 'add'} size={22} color={Colors.surface} />
+              </View>
+              <Text
+                style={[
+                  styles.bottomNavLabel,
+                  isActive && styles.bottomNavLabelActive,
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        }
+
+        return (
+          <Pressable
+            key={tab.key}
+            style={({ pressed }) => [
+              styles.bottomNavItem,
+              Platform.OS === 'web' && ({ cursor: 'pointer', touchAction: 'manipulation' } as any),
+              pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
+            ]}
+            onPress={() => navigateToTab(tab.key)}
+          >
+            <View
+              style={[
+                styles.bottomTabPill,
+                isActive && styles.bottomTabPillActive,
+                Platform.OS === 'web' && ({ transition: 'background-color 0.15s ease' } as any),
+              ]}
+            >
+              <View style={styles.bottomIconWrap}>
+                <Ionicons
+                  name={isActive ? tab.activeIcon : tab.icon}
+                  size={20}
+                  color={isActive ? Colors.primary : Colors.inkMuted}
+                />
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <View style={styles.bottomTabBadge}>
+                    <Text style={styles.bottomTabBadgeText}>{tab.badge}</Text>
+                  </View>
+                )}
+              </View>
+
+              <Text
+                style={[
+                  styles.bottomNavLabel,
+                  isActive && styles.bottomNavLabelActive,
+                ]}
+                numberOfLines={1}
+              >
+                {tab.label}
+              </Text>
+
+              {isActive && <View style={styles.activeIndicatorBar} />}
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   ) : null;
 
@@ -463,7 +408,7 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
         </View>
       </View>
 
-      {isFocused &&
+      {isOwner &&
         (Platform.OS === 'web' && mounted && createPortal && typeof document !== 'undefined'
           ? createPortal(bottomBarElement, document.body)
           : bottomBarElement)}
@@ -679,7 +624,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
     paddingTop: 6,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 12,
     paddingHorizontal: 6,
     shadowColor: '#2B0D12',
     shadowOffset: { width: 0, height: -4 },
