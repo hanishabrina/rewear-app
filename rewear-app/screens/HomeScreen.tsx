@@ -185,6 +185,7 @@ const AnimatedCatalogCard: React.FC<AnimatedCardProps> = ({
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const {
     currentUser,
+    logoutUser,
     products,
     categories,
     orders,
@@ -230,6 +231,21 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const handleQuickModeSelect = (targetMode: 'Jual' | 'Tukar' | 'Donasi') => {
     setModeFilter((prev) => (prev === targetMode ? 'Semua' : targetMode));
     scrollToCatalog();
+  };
+
+  const handleMobileAuthPress = async () => {
+    if (currentUser) {
+      await logoutUser();
+      return;
+    }
+    const routeNames: string[] = navigation.getState?.()?.routeNames || [];
+    if (routeNames.includes('Auth')) {
+      navigation.navigate('Auth');
+    } else if (routeNames.includes('Login')) {
+      navigation.navigate('Login');
+    } else {
+      await logoutUser();
+    }
   };
 
   const visibleProducts = products.filter(
@@ -697,7 +713,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <Text style={styles.mobileBrand}>ReWear</Text>
           <View style={styles.mobileHeaderRight}>
             <TouchableOpacity style={styles.headerActionBtn} onPress={openChatInbox}>
-              <Ionicons name="chatbubble-ellipses-outline" size={19} color={Colors.primary} />
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={Colors.primary} />
               {unreadChatCount > 0 && (
                 <View style={styles.badgeDot}>
                   <Text style={styles.badgeDotText}>{unreadChatCount}</Text>
@@ -708,18 +724,32 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
               style={styles.headerActionBtn}
               onPress={() => navigation.navigate('Explore')}
             >
-              <Ionicons name="search-outline" size={19} color={Colors.primary} />
+              <Ionicons name="search-outline" size={18} color={Colors.primary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerActionBtn}
               onPress={() => navigation.navigate('Orders')}
             >
-              <Ionicons name="bag-outline" size={19} color={Colors.primary} />
+              <Ionicons name="bag-outline" size={18} color={Colors.primary} />
               {orders.length > 0 && (
                 <View style={styles.badgeDot}>
                   <Text style={styles.badgeDotText}>{orders.length}</Text>
                 </View>
               )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mobileAuthBtn}
+              activeOpacity={0.85}
+              onPress={handleMobileAuthPress}
+            >
+              <Ionicons
+                name={currentUser ? 'log-out-outline' : 'log-in-outline'}
+                size={16}
+                color={Colors.primary}
+              />
+              <Text style={styles.mobileAuthBtnText}>
+                {currentUser ? 'Keluar' : 'Masuk'}
+              </Text>
             </TouchableOpacity>
           </View>
         </GlassView>
@@ -1171,34 +1201,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingBottom: 10,
     borderWidth: 0,
     borderBottomWidth: 1,
     borderBottomColor: Colors.glassHairline,
   },
-  mobileBrand: { fontFamily: Fonts.serif, fontSize: 24, fontWeight: '700', color: Colors.primary },
-  mobileHeaderRight: { flexDirection: 'row', gap: 8 },
+  mobileBrand: { fontFamily: Fonts.serif, fontSize: 22, fontWeight: '700', color: Colors.primary },
+  mobileHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headerActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: 'rgba(89, 22, 34, 0.09)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  mobileAuthBtn: {
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: 'rgba(89, 22, 34, 0.09)',
+    borderWidth: 1,
+    borderColor: 'rgba(89, 22, 34, 0.18)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  mobileAuthBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   badgeDot: {
     position: 'absolute',
     top: -4,
     right: -4,
     backgroundColor: Colors.primary,
-    width: 17,
-    height: 17,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  badgeDotText: { color: Colors.surface, fontSize: 9.5, fontWeight: '700' },
+  badgeDotText: { color: Colors.surface, fontSize: 9, fontWeight: '700' },
   flashBar: {
     flexDirection: 'row',
     alignItems: 'center',
