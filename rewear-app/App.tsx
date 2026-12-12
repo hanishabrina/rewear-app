@@ -1,5 +1,9 @@
 ﻿import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  CommonActions,
+  createNavigationContainerRef,
+  NavigationContainer,
+} from '@react-navigation/native';
 import {
   CardStyleInterpolators,
   createStackNavigator,
@@ -26,9 +30,11 @@ import WelcomeScreen from './screens/WelcomeScreen';
 const RootStack = createStackNavigator();
 const HomeStackNav = createStackNavigator();
 const Tab = createBottomTabNavigator();
+const navigationRef = createNavigationContainerRef<any>();
 
 const stackOptions: StackNavigationOptions = {
-  gestureEnabled: true,
+  gestureEnabled: Platform.OS !== 'web',
+  animationEnabled: Platform.OS !== 'web',
   cardStyle: { flex: 1, minHeight: 0, backgroundColor: Colors.background },
   cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
   transitionSpec: {
@@ -82,8 +88,19 @@ function MainTabs() {
 export default function App() {
   const { isWide } = useResponsive();
 
+  const handleResetToLogin = () => {
+    if (navigationRef.isReady()) {
+      navigationRef.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        })
+      );
+    }
+  };
+
   return (
-    <StoreProvider>
+    <StoreProvider onLoggedOut={handleResetToLogin}>
       <View
         style={
           Platform.OS === 'web'
@@ -100,7 +117,7 @@ export default function App() {
             : { flex: 1 }
         }
       >
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef}>
           <RootStack.Navigator screenOptions={stackOptions}>
             <RootStack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
             <RootStack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />

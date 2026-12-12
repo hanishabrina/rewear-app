@@ -163,7 +163,10 @@ const getCurrentTimeLabel = () => {
 
 const getIsoNow = () => new Date().toISOString();
 
-export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const StoreProvider: React.FC<{
+  children: React.ReactNode;
+  onLoggedOut?: () => void;
+}> = ({ children, onLoggedOut }) => {
   const [registeredUsers, setRegisteredUsers] = useState<UserAccount[]>(DEFAULT_USERS);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
@@ -591,6 +594,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {}
+    onLoggedOut?.();
   };
 
   const toggleSaved = (id: number) => {
