@@ -67,13 +67,7 @@ function MainTabs() {
       tabBar={(props) => (isWide ? null : <MobileTabBar {...props} />)}
       screenOptions={{
         headerShown: false,
-        lazy: true,
-        sceneStyle: {
-          flex: 1,
-          minHeight: 0,
-          overflow: 'hidden',
-          backgroundColor: Colors.background,
-        },
+        sceneStyle: { flex: 1, minHeight: 0, backgroundColor: Colors.background },
       }}
     >
       <Tab.Screen name="Home" component={HomeStack} />
@@ -93,14 +87,7 @@ export default function App() {
       <View
         style={
           Platform.OS === 'web'
-            ? ({
-                height: '100dvh',
-                minHeight: '100vh',
-                width: '100%',
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column',
-              } as any)
+            ? ({ height: '100vh', width: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column' } as any)
             : { flex: 1 }
         }
       >
