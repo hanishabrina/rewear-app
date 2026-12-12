@@ -30,12 +30,13 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
     orders,
     startEditing,
     deleteProduct,
+    showFlash,
   } = useStore();
   const { isWide } = useResponsive();
   const [activeTab, setActiveTab] = useState<'mine' | 'all' | 'saved'>('mine');
 
-  const activeUsername = currentUser?.username || '@ihsan.archive';
-  const myProducts = products.filter((p) => p.seller === activeUsername);
+  const activeUsername = currentUser?.username || '';
+  const myProducts = activeUsername ? products.filter((p) => p.seller === activeUsername) : [];
   const savedProducts = products.filter((p) => savedIds.includes(p.id));
 
   const displayedList =
@@ -62,7 +63,16 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
 
   const handleLogout = async () => {
     await logoutUser();
-    navigation.replace('Welcome');
+    showFlash('Berhasil keluar dari akun.');
+    navigation.navigate('Home', { screen: 'HomeList' });
+  };
+
+  const handleOpenLogin = () => {
+    let rootNav = navigation;
+    while (rootNav?.getParent?.()) {
+      rootNav = rootNav.getParent();
+    }
+    rootNav?.navigate?.('Login');
   };
 
   return (
@@ -76,7 +86,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
           contentContainerStyle={{
             padding: isWide ? 28 : 16,
             paddingTop: isWide ? 90 : 16,
-            paddingBottom: isWide ? 48 : 104,
+            paddingBottom: isWide ? 48 : 110,
           }}
           showsVerticalScrollIndicator={true}
         >
@@ -86,22 +96,35 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
               <View style={styles.profileTopRow}>
                 <View style={styles.avatar}>
                   <Text style={styles.avatarText}>
-                    {(currentUser?.fullName || 'I')[0].toUpperCase()}
+                    {currentUser ? currentUser.fullName[0].toUpperCase() : 'T'}
                   </Text>
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fullName}>{currentUser?.fullName || 'M. Ihsan'}</Text>
-                  <Text style={styles.username}>{activeUsername}</Text>
+                  <Text style={styles.fullName}>
+                    {currentUser ? currentUser.fullName : 'Mode Tamu'}
+                  </Text>
+                  <Text style={styles.username}>
+                    {currentUser ? currentUser.username : 'Belum masuk akun'}
+                  </Text>
                   <Text style={styles.metaText}>
-                    {currentUser?.email || 'ihsan@rewear.id'} · {currentUser?.city || 'Banda Aceh'}
+                    {currentUser
+                      ? `${currentUser.email} · ${currentUser.city}`
+                      : 'Masuk untuk mengelola etalase dan transaksi Anda'}
                   </Text>
                 </View>
 
-                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-                  <Ionicons name="log-out-outline" size={16} color={Colors.errorText} />
-                  <Text style={styles.logoutText}>Keluar</Text>
-                </TouchableOpacity>
+                {currentUser ? (
+                  <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+                    <Ionicons name="log-out-outline" size={16} color={Colors.errorText} />
+                    <Text style={styles.logoutText}>Keluar</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.loginBtn} onPress={handleOpenLogin}>
+                    <Ionicons name="log-in-outline" size={16} color={Colors.surface} />
+                    <Text style={styles.loginBtnText}>Masuk</Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               <View style={styles.statsRow}>
@@ -250,6 +273,16 @@ const styles = StyleSheet.create({
     borderColor: Colors.errorBorder,
   },
   logoutText: { fontSize: 12.5, fontWeight: '700', color: Colors.errorText },
+  loginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 9,
+    backgroundColor: Colors.primary,
+  },
+  loginBtnText: { fontSize: 12.5, fontWeight: '700', color: Colors.surface },
   statsRow: {
     flexDirection: 'row',
     gap: 10,

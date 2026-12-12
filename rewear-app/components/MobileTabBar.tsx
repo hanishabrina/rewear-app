@@ -1,14 +1,35 @@
 ﻿import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useIsFocused } from '@react-navigation/native';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors } from '../constants/theme';
 import { useStore } from '../context/StoreContext';
-import GlassView from './GlassView';
+
+let createPortal: any = null;
+if (Platform.OS === 'web') {
+  try {
+    createPortal = require('react-dom').createPortal;
+  } catch {
+    createPortal = null;
+  }
+}
 
 export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
   const { orders, startEditing } = useStore();
+  const isMainTabsFocused = useIsFocused();
+  const [mounted, setMounted] = useState(false);
 
-  // Sembunyikan bilah bawah saat membuka Detail Produk agar tombol Beli/Tukar/Donasi bisa diklik
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Sembunyikan saat layar Login/Welcome/Checkout aktif di atas MainTabs
+  if (!isMainTabsFocused) {
+    return null;
+  }
+
+  // Sembunyikan saat membuka Detail Produk agar tombol Beli/Tukar/Donasi bisa diklik
   const currentTabRoute = state.routes[state.index];
   const nestedState = currentTabRoute?.state as any;
   const nestedRouteName = nestedState?.routes?.[nestedState.index ?? 0]?.name;
@@ -36,7 +57,7 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
     { name: 'Profile', label: 'Profil', icon: 'person-outline', iconActive: 'person' },
   ];
 
-  return (
+  const barContent = (
     <View
       pointerEvents="box-none"
       style={[
@@ -47,13 +68,23 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
             left: 12,
             right: 12,
             bottom: 12,
-            zIndex: 9999,
+            zIndex: 99999,
             touchAction: 'manipulation',
             userSelect: 'none',
           } as any),
       ]}
     >
-      <GlassView variant="white" intensity={85} style={styles.dock}>
+      <View
+        style={[
+          styles.dock,
+          Platform.OS === 'web' &&
+            ({
+              backgroundColor: 'rgba(255, 255, 255, 0.96)',
+              backdropFilter: 'blur(14px)',
+              WebkitBackdropFilter: 'blur(14px)',
+            } as any),
+        ]}
+      >
         {state.routes.map((route, index) => {
           const isFocused = state.index === index;
           const meta = items.find((i) => i.name === route.name);
@@ -116,9 +147,15 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
             </Pressable>
           );
         })}
-      </GlassView>
+      </View>
     </View>
   );
+
+  if (Platform.OS === 'web' && mounted && createPortal && typeof document !== 'undefined') {
+    return createPortal(barContent, document.body);
+  }
+
+  return barContent;
 }
 
 const styles = StyleSheet.create({
@@ -127,10 +164,11 @@ const styles = StyleSheet.create({
     left: 14,
     right: 14,
     bottom: Platform.OS === 'ios' ? 20 : 14,
-    zIndex: 9999,
+    zIndex: 99999,
   },
   dock: {
     flexDirection: 'row',
+    backgroundColor: Colors.surface,
     borderRadius: 18,
     paddingVertical: 7,
     paddingHorizontal: 6,
@@ -139,9 +177,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.hairline,
     shadowColor: '#2B0D12',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.14,
     shadowRadius: 16,
-    elevation: 10,
+    elevation: 12,
   },
   tabItem: {
     flex: 1,
