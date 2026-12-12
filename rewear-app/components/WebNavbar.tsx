@@ -1,59 +1,13 @@
 ﻿import { Ionicons } from '@expo/vector-icons';
-import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
 import { useStore } from '../context/StoreContext';
 import { useResponsive } from '../hooks/useResponsive';
 import GlassView from './GlassView';
 
-let createPortal: any = null;
-if (Platform.OS === 'web') {
-  try {
-    createPortal = require('react-dom').createPortal;
-  } catch {
-    createPortal = null;
-  }
-}
-
-// Pengunci tunggal agar tidak pernah ada dua bottom navbar yang bertumpuk di document.body
-let navbarInstanceCounter = 0;
-let currentOwnerId: number | null = null;
-const ownerListeners = new Set<(id: number | null) => void>();
-
-function claimNavbarOwner(id: number) {
-  if (currentOwnerId !== id) {
-    currentOwnerId = id;
-    ownerListeners.forEach((fn) => fn(id));
-  }
-}
-
-function releaseNavbarOwner(id: number) {
-  if (currentOwnerId === id) {
-    currentOwnerId = null;
-    ownerListeners.forEach((fn) => fn(null));
-  }
-}
-
 interface WebNavbarProps {
   navigation: any;
   activeRoute?: string;
-}
-
-interface MobileTabConfig {
-  key: string;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  activeIcon: keyof typeof Ionicons.glyphMap;
-  isCenterAction?: boolean;
-  badge?: number;
 }
 
 export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavbarProps) {
@@ -66,28 +20,6 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     startEditing,
   } = useStore();
   const { isWide } = useResponsive();
-  const isFocused = useIsFocused();
-  const [mounted, setMounted] = useState(false);
-  const [instanceId] = useState(() => ++navbarInstanceCounter);
-  const [ownerId, setOwnerId] = useState<number | null>(currentOwnerId);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    const listener = (id: number | null) => setOwnerId(id);
-    ownerListeners.add(listener);
-
-    if (isFocused) {
-      claimNavbarOwner(instanceId);
-    }
-
-    return () => {
-      ownerListeners.delete(listener);
-      releaseNavbarOwner(instanceId);
-    };
-  }, [isFocused, instanceId]);
 
   const rawHandle =
     (currentUser as any)?.username ||
@@ -95,8 +27,6 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   const userHandle = rawHandle ? `@${rawHandle}` : 'Profil';
 
   const navigateToTab = (routeName: string) => {
-    if (routeName === activeRoute) return;
-
     if (routeName === 'Sell') {
       startEditing(null);
     }
@@ -122,18 +52,28 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     if (currentUser) {
       await logoutUser();
 
-      const rootNav = navigation?.getParent?.() || navigation;
-      const routeNames: string[] = rootNav?.getState?.()?.routeNames || [];
-      if (routeNames.includes('Auth')) {
-        rootNav.reset({ index: 0, routes: [{ name: 'Auth' }] });
-      } else if (routeNames.includes('Login')) {
-        rootNav.reset({ index: 0, routes: [{ name: 'Login' }] });
-      } else if (routeNames.includes('Home')) {
-        rootNav.navigate('Home');
+      // Arahkan langsung ke layar 'Login' pada RootStack tanpa perlu reload browser
+      let rootNav = navigation;
+      while (rootNav?.getParent?.()) {
+        rootNav = rootNav.getParent();
+      }
+
+      if (rootNav?.reset) {
+        rootNav.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        });
+      } else {
+        rootNav?.navigate?.('Login');
       }
       return;
     }
-    navigateToTab('Auth');
+
+    let rootNav = navigation;
+    while (rootNav?.getParent?.()) {
+      rootNav = rootNav.getParent();
+    }
+    rootNav?.navigate?.('Login');
   };
 
   const desktopTabs = [
@@ -141,41 +81,6 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     { key: 'Explore', label: 'Cari & Filter' },
     { key: 'Sell', label: 'Unggah Pakaian' },
     { key: 'Profile', label: userHandle },
-  ];
-
-  const mobileBottomTabs: MobileTabConfig[] = [
-    {
-      key: 'Home',
-      label: 'Katalog',
-      icon: 'grid-outline',
-      activeIcon: 'grid',
-    },
-    {
-      key: 'Explore',
-      label: 'Cari',
-      icon: 'search-outline',
-      activeIcon: 'search',
-    },
-    {
-      key: 'Sell',
-      label: 'Unggah',
-      icon: 'add-circle-outline',
-      activeIcon: 'add-circle',
-      isCenterAction: true,
-    },
-    {
-      key: 'Orders',
-      label: 'Pesanan',
-      icon: 'bag-outline',
-      activeIcon: 'bag',
-      badge: orders.length,
-    },
-    {
-      key: 'Profile',
-      label: 'Profil',
-      icon: 'person-outline',
-      activeIcon: 'person',
-    },
   ];
 
   // TAMPILAN DESKTOP (FLOATING TOP NAVBAR)
@@ -262,157 +167,54 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     );
   }
 
-  const isOwner = isFocused && ownerId === instanceId;
-
-  const bottomBarElement = isOwner ? (
+  // TAMPILAN HP: HEADER ATAS RAMPING SAJA (BOTTOM BAR DITANGANI LANGSUNG OLEH MobileTabBar)
+  return (
     <View
       style={[
-        styles.bottomNavBar,
-        Platform.OS === 'web' &&
-          ({
-            position: 'fixed',
-            zIndex: 9999,
-            touchAction: 'manipulation',
-            userSelect: 'none',
-          } as any),
+        styles.mobileTopBar,
+        { paddingTop: Platform.OS === 'web' ? 10 : StatusBarInset + 8 },
       ]}
     >
-      {mobileBottomTabs.map((tab) => {
-        const isActive = activeRoute === tab.key;
-
-        if (tab.isCenterAction) {
-          return (
-            <Pressable
-              key={tab.key}
-              style={({ pressed }) => [
-                styles.bottomNavItem,
-                Platform.OS === 'web' && ({ cursor: 'pointer', touchAction: 'manipulation' } as any),
-                pressed && { opacity: 0.8, transform: [{ scale: 0.94 }] },
-              ]}
-              onPress={() => navigateToTab(tab.key)}
-            >
-              <View
-                style={[
-                  styles.centerUploadCircle,
-                  isActive && styles.centerUploadCircleActive,
-                ]}
-              >
-                <Ionicons name={isActive ? 'checkmark' : 'add'} size={22} color={Colors.surface} />
-              </View>
-              <Text
-                style={[
-                  styles.bottomNavLabel,
-                  isActive && styles.bottomNavLabelActive,
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        }
-
-        return (
-          <Pressable
-            key={tab.key}
-            style={({ pressed }) => [
-              styles.bottomNavItem,
-              Platform.OS === 'web' && ({ cursor: 'pointer', touchAction: 'manipulation' } as any),
-              pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
-            ]}
-            onPress={() => navigateToTab(tab.key)}
-          >
-            <View
-              style={[
-                styles.bottomTabPill,
-                isActive && styles.bottomTabPillActive,
-                Platform.OS === 'web' && ({ transition: 'background-color 0.15s ease' } as any),
-              ]}
-            >
-              <View style={styles.bottomIconWrap}>
-                <Ionicons
-                  name={isActive ? tab.activeIcon : tab.icon}
-                  size={20}
-                  color={isActive ? Colors.primary : Colors.inkMuted}
-                />
-                {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <View style={styles.bottomTabBadge}>
-                    <Text style={styles.bottomTabBadgeText}>{tab.badge}</Text>
-                  </View>
-                )}
-              </View>
-
-              <Text
-                style={[
-                  styles.bottomNavLabel,
-                  isActive && styles.bottomNavLabelActive,
-                ]}
-                numberOfLines={1}
-              >
-                {tab.label}
-              </Text>
-
-              {isActive && <View style={styles.activeIndicatorBar} />}
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  ) : null;
-
-  return (
-    <>
-      <View
-        style={[
-          styles.mobileTopBar,
-          { paddingTop: Platform.OS === 'web' ? 10 : StatusBarInset + 8 },
-        ]}
+      <TouchableOpacity
+        style={styles.mobileBrandWrap}
+        activeOpacity={0.85}
+        onPress={() => navigateToTab('Home')}
       >
+        <Text style={styles.mobileBrand}>ReWear</Text>
+        <Text style={styles.mobileSubBrand}>Preloved</Text>
+      </TouchableOpacity>
+
+      <View style={styles.mobileTopActions}>
         <TouchableOpacity
-          style={styles.mobileBrandWrap}
-          activeOpacity={0.85}
-          onPress={() => navigateToTab('Home')}
+          style={styles.mobileTopBtn}
+          activeOpacity={0.8}
+          onPress={openChatInbox}
         >
-          <Text style={styles.mobileBrand}>ReWear</Text>
-          <Text style={styles.mobileSubBrand}>Preloved</Text>
+          <Ionicons name="chatbubble-ellipses-outline" size={17} color={Colors.primary} />
+          <Text style={styles.mobileTopBtnText}>Chat</Text>
+          {unreadChatCount > 0 && (
+            <View style={styles.mobileBadge}>
+              <Text style={styles.mobileBadgeText}>{unreadChatCount}</Text>
+            </View>
+          )}
         </TouchableOpacity>
 
-        <View style={styles.mobileTopActions}>
-          <TouchableOpacity
-            style={styles.mobileTopBtn}
-            activeOpacity={0.8}
-            onPress={openChatInbox}
-          >
-            <Ionicons name="chatbubble-ellipses-outline" size={17} color={Colors.primary} />
-            <Text style={styles.mobileTopBtnText}>Chat</Text>
-            {unreadChatCount > 0 && (
-              <View style={styles.mobileBadge}>
-                <Text style={styles.mobileBadgeText}>{unreadChatCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.mobileAuthBtn}
-            activeOpacity={0.8}
-            onPress={handleAuthAction}
-          >
-            <Ionicons
-              name={currentUser ? 'log-out-outline' : 'log-in-outline'}
-              size={16}
-              color={Colors.primary}
-            />
-            <Text style={styles.mobileTopBtnText}>
-              {currentUser ? 'Keluar' : 'Masuk'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          style={styles.mobileAuthBtn}
+          activeOpacity={0.8}
+          onPress={handleAuthAction}
+        >
+          <Ionicons
+            name={currentUser ? 'log-out-outline' : 'log-in-outline'}
+            size={16}
+            color={Colors.primary}
+          />
+          <Text style={styles.mobileTopBtnText}>
+            {currentUser ? 'Keluar' : 'Masuk'}
+          </Text>
+        </TouchableOpacity>
       </View>
-
-      {isOwner &&
-        (Platform.OS === 'web' && mounted && createPortal && typeof document !== 'undefined'
-          ? createPortal(bottomBarElement, document.body)
-          : bottomBarElement)}
-    </>
+    </View>
   );
 }
 
@@ -607,105 +409,6 @@ const styles = StyleSheet.create({
   mobileBadgeText: {
     color: Colors.surface,
     fontSize: 9.5,
-    fontWeight: '700',
-  },
-
-  // Mobile Permanent Bottom Navigation Bar
-  bottomNavBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 9999,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-    backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.hairline,
-    paddingTop: 6,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 12,
-    paddingHorizontal: 6,
-    shadowColor: '#2B0D12',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 16,
-  },
-  bottomNavItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bottomTabPill: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    gap: 2,
-    minWidth: 56,
-  },
-  bottomTabPillActive: {
-    backgroundColor: Colors.primarySoft,
-  },
-  bottomIconWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 22,
-  },
-  centerUploadCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -14,
-    marginBottom: 2,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  centerUploadCircleActive: {
-    backgroundColor: '#3D0E16',
-    borderWidth: 2,
-    borderColor: Colors.primarySoft,
-  },
-  bottomNavLabel: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: Colors.inkMuted,
-  },
-  bottomNavLabelActive: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  activeIndicatorBar: {
-    width: 16,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: Colors.primary,
-    marginTop: 2,
-  },
-  bottomTabBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -10,
-    backgroundColor: Colors.primary,
-    minWidth: 15,
-    height: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  bottomTabBadgeText: {
-    color: Colors.surface,
-    fontSize: 9,
     fontWeight: '700',
   },
 });

@@ -1,28 +1,27 @@
-﻿import 'react-native-gesture-handler';
-import React from 'react';
-import { Platform, View } from 'react-native';
+﻿import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {
   CardStyleInterpolators,
   createStackNavigator,
   StackNavigationOptions,
   TransitionSpecs,
 } from '@react-navigation/stack';
+import { Platform, View } from 'react-native';
+import 'react-native-gesture-handler';
 
 import MobileTabBar from './components/MobileTabBar';
 import { Colors, Fonts } from './constants/theme';
 import { StoreProvider } from './context/StoreContext';
 import { useResponsive } from './hooks/useResponsive';
-import WelcomeScreen from './screens/WelcomeScreen';
-import LoginScreen from './screens/LoginScreen';
-import HomeScreen from './screens/HomeScreen';
+import CheckoutScreen from './screens/CheckoutScreen';
 import DetailScreen from './screens/DetailScreen';
 import ExploreScreen from './screens/ExploreScreen';
-import SellScreen from './screens/SellScreen';
-import ProfileScreen from './screens/ProfileScreen';
-import CheckoutScreen from './screens/CheckoutScreen';
+import HomeScreen from './screens/HomeScreen';
+import LoginScreen from './screens/LoginScreen';
 import OrdersScreen from './screens/OrdersScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import SellScreen from './screens/SellScreen';
+import WelcomeScreen from './screens/WelcomeScreen';
 
 const RootStack = createStackNavigator();
 const HomeStackNav = createStackNavigator();
@@ -74,6 +73,7 @@ function MainTabs() {
       <Tab.Screen name="Home" component={HomeStack} />
       <Tab.Screen name="Explore" component={ExploreScreen} />
       <Tab.Screen name="Sell" component={SellScreen} />
+      <Tab.Screen name="Orders" component={OrdersScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -87,7 +87,13 @@ export default function App() {
       <View
         style={
           Platform.OS === 'web'
-            ? ({ height: '100vh', width: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column' } as any)
+            ? ({
+                height: '100vh',
+                width: '100%',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+              } as any)
             : { flex: 1 }
         }
       >
@@ -100,11 +106,6 @@ export default function App() {
               name="Checkout"
               component={CheckoutScreen}
               options={{ headerShown: !isWide, title: 'Konfirmasi Pembelian' }}
-            />
-            <RootStack.Screen
-              name="Orders"
-              component={OrdersScreen}
-              options={{ headerShown: !isWide, title: 'Riwayat Pesanan' }}
             />
           </RootStack.Navigator>
         </NavigationContainer>

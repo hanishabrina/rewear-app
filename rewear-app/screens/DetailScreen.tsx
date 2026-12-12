@@ -116,7 +116,7 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
   const openExchangeModal = () => {
     if (!currentUser) {
       showFlash('Silakan masuk terlebih dahulu untuk mengajukan tukar pakaian.', 'error');
-      navigateSafely('Auth');
+      navigateSafely('Login');
       return;
     }
     if (isOwnProduct) {
@@ -160,7 +160,7 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
   const openDonationModal = () => {
     if (!currentUser) {
       showFlash('Silakan masuk terlebih dahulu untuk mengajukan permintaan donasi.', 'error');
-      navigateSafely('Auth');
+      navigateSafely('Login');
       return;
     }
     if (isOwnProduct) {
@@ -219,7 +219,7 @@ export default function DetailScreen({ route, navigation }: { route: any; naviga
     if (product.txType === 'Jual') {
       if (!currentUser) {
         showFlash('Silakan masuk akun terlebih dahulu untuk membeli pakaian ini.', 'error');
-        navigateSafely('Auth');
+        navigateSafely('Login');
         return;
       }
       navigateSafely('Checkout', { product });

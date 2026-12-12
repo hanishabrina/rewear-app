@@ -20,7 +20,7 @@ import { Product } from '../types/rewear';
 const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
 export default function CheckoutScreen({ route, navigation }: { route: any; navigation: any }) {
-  const { currentUser, addOrder, showFlash } = useStore();
+  const { currentUser, addOrder, flash, setFlash, showFlash } = useStore();
   const { isWide } = useResponsive();
   const product: Product = route.params?.product;
   const [payment, setPayment] = useState('QRIS Instan');
@@ -42,26 +42,41 @@ export default function CheckoutScreen({ route, navigation }: { route: any; navi
     if (navigation?.canGoBack?.()) {
       navigation.goBack();
     } else {
-      navigation.navigate('Home');
+      navigation.navigate('MainTabs', { screen: 'Home' });
     }
   };
 
   const goToOrdersScreen = () => {
-    const localRoutes: string[] = navigation?.getState?.()?.routeNames || [];
-    if (localRoutes.includes('Orders')) {
-      navigation.replace('Orders');
+    const rootRoutes: string[] = navigation?.getState?.()?.routeNames || [];
+    if (rootRoutes.includes('MainTabs')) {
+      navigation.navigate('MainTabs', { screen: 'Orders' });
       return;
     }
 
     const parentNav = navigation?.getParent?.();
     const parentRoutes: string[] = parentNav?.getState?.()?.routeNames || [];
-    if (parentRoutes.includes('Orders')) {
-      navigation.popToTop?.();
-      parentNav.navigate('Orders');
+    if (parentRoutes.includes('MainTabs')) {
+      parentNav.navigate('MainTabs', { screen: 'Orders' });
       return;
     }
 
     navigation.navigate('Orders');
+  };
+
+  const goToLoginScreen = () => {
+    const rootRoutes: string[] = navigation?.getState?.()?.routeNames || [];
+    if (rootRoutes.includes('Login')) {
+      navigation.navigate('Login');
+      return;
+    }
+
+    const parentNav = navigation?.getParent?.();
+    if (parentNav?.getState?.()?.routeNames?.includes('Login')) {
+      parentNav.navigate('Login');
+      return;
+    }
+
+    navigation.navigate('Login');
   };
 
   const handleConfirm = async () => {
@@ -69,12 +84,7 @@ export default function CheckoutScreen({ route, navigation }: { route: any; navi
 
     if (!currentUser) {
       showFlash('Silakan masuk akun terlebih dahulu untuk konfirmasi pesanan.', 'error');
-      const parentNav = navigation?.getParent?.();
-      if (parentNav?.getState?.()?.routeNames?.includes('Auth')) {
-        parentNav.navigate('Auth');
-      } else if (navigation?.getState?.()?.routeNames?.includes('Auth')) {
-        navigation.navigate('Auth');
-      }
+      goToLoginScreen();
       return;
     }
 
@@ -113,6 +123,28 @@ export default function CheckoutScreen({ route, navigation }: { route: any; navi
           </View>
         )}
 
+        {flash && (
+          <View
+            style={[
+              styles.floatingFlash,
+              { top: isWide ? 82 : (Platform.OS === 'web' ? 0 : StatusBarInset) + 56 },
+              flash.type === 'error' ? styles.flashError : styles.flashSuccess,
+            ]}
+          >
+            <Text
+              style={[
+                styles.flashText,
+                { color: flash.type === 'error' ? Colors.errorText : Colors.successText },
+              ]}
+            >
+              {flash.text}
+            </Text>
+            <TouchableOpacity onPress={() => setFlash(null)}>
+              <Ionicons name="close" size={16} color={Colors.ink} />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <ScrollView
           style={
             Platform.OS === 'web'
@@ -122,7 +154,7 @@ export default function CheckoutScreen({ route, navigation }: { route: any; navi
           contentContainerStyle={{
             padding: isWide ? 28 : 16,
             paddingTop: isWide ? 90 : 16,
-            paddingBottom: isWide ? 48 : 150,
+            paddingBottom: isWide ? 48 : 110,
           }}
           showsVerticalScrollIndicator={true}
         >
@@ -204,16 +236,18 @@ export default function CheckoutScreen({ route, navigation }: { route: any; navi
                   </Text>
                 </View>
 
-                <TouchableOpacity
-                  style={[styles.btnPrimary, { marginTop: 16 }, submitting && { opacity: 0.65 }]}
-                  activeOpacity={0.85}
-                  disabled={submitting}
-                  onPress={handleConfirm}
-                >
-                  <Text style={styles.btnText}>
-                    {submitting ? 'Memproses...' : 'Konfirmasi Pesanan'}
-                  </Text>
-                </TouchableOpacity>
+                {isWide && (
+                  <TouchableOpacity
+                    style={[styles.btnPrimary, { marginTop: 16 }, submitting && { opacity: 0.65 }]}
+                    activeOpacity={0.85}
+                    disabled={submitting}
+                    onPress={handleConfirm}
+                  >
+                    <Text style={styles.btnText}>
+                      {submitting ? 'Memproses...' : 'Konfirmasi Pesanan'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           </View>
@@ -246,6 +280,23 @@ export default function CheckoutScreen({ route, navigation }: { route: any; navi
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
+  floatingFlash: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 50,
+    maxWidth: 1060,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  flashSuccess: { backgroundColor: Colors.successBg, borderColor: Colors.successBorder },
+  flashError: { backgroundColor: Colors.errorBg, borderColor: Colors.errorBorder },
+  flashText: { fontSize: 13, fontWeight: '600', flex: 1, marginRight: 8 },
   mobileHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -340,7 +391,7 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'web' ? 84 : 18,
+    paddingBottom: Platform.OS === 'ios' ? 26 : 18,
     backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
