@@ -62,22 +62,36 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
   };
 
   const handleLogout = async () => {
-    await logoutUser();
-    showFlash('Berhasil keluar dari akun.');
+    const executeLogout = async () => {
+      showFlash('Anda telah keluar dari akun.');
+      await logoutUser();
 
-    let rootNav = navigation;
-    while (rootNav?.getParent?.()) {
-      rootNav = rootNav.getParent();
+      let rootNav = navigation;
+      while (rootNav?.getParent?.()) {
+        rootNav = rootNav.getParent();
+      }
+
+      if (rootNav?.reset) {
+        rootNav.reset({
+          index: 0,
+          routes: [{ name: 'Welcome' }],
+        });
+      } else {
+        rootNav?.navigate?.('Welcome');
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm('Yakin ingin keluar dari akun?')) {
+        await executeLogout();
+      }
+      return;
     }
 
-    if (rootNav?.reset) {
-      rootNav.reset({
-        index: 0,
-        routes: [{ name: 'Login' }],
-      });
-    } else {
-      rootNav?.navigate?.('Login');
-    }
+    Alert.alert('Konfirmasi Keluar', 'Yakin ingin keluar dari akun?', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Keluar', style: 'destructive', onPress: executeLogout },
+    ]);
   };
 
   const handleOpenLogin = () => {

@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,7 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
@@ -21,7 +21,7 @@ import { useResponsive } from '../hooks/useResponsive';
 const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
 export default function WelcomeScreen({ navigation }: { navigation: any }) {
-  const { currentUser, authReady, loginUser, registerUser } = useStore();
+  const { currentUser, authReady, loginUser, registerUser, flash, setFlash } = useStore();
   const { isWide } = useResponsive();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -128,6 +128,39 @@ export default function WelcomeScreen({ navigation }: { navigation: any }) {
             contentContainerStyle={[styles.scrollContent, isWide && styles.webCenterLayout]}
             showsVerticalScrollIndicator={false}
           >
+            {flash && (
+              <View
+                style={[
+                  styles.flashBanner,
+                  flash.type === 'error' ? styles.flashError : styles.flashSuccess,
+                ]}
+              >
+                <Ionicons
+                  name={
+                    flash.type === 'error'
+                      ? 'alert-circle-outline'
+                      : 'checkmark-circle-outline'
+                  }
+                  size={18}
+                  color={flash.type === 'error' ? Colors.errorText : Colors.successText}
+                />
+                <Text
+                  style={[
+                    styles.flashText,
+                    {
+                      color:
+                        flash.type === 'error' ? Colors.errorText : Colors.successText,
+                    },
+                  ]}
+                >
+                  {flash.text}
+                </Text>
+                <TouchableOpacity onPress={() => setFlash(null)}>
+                  <Ionicons name="close" size={16} color={Colors.ink} />
+                </TouchableOpacity>
+              </View>
+            )}
+
             <View style={[styles.mainWrap, isWide && styles.webSplitRow]}>
               {/* Editorial Brand Showcase */}
               <View style={[styles.heroCol, isWide && { flex: 1.05 }]}>
@@ -373,6 +406,31 @@ const styles = StyleSheet.create({
   },
   scrollContent: { padding: 20, paddingBottom: 40 },
   webCenterLayout: { flexGrow: 1, justifyContent: 'center', paddingVertical: 40 },
+  flashBanner: {
+    width: '100%',
+    maxWidth: 1060,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 18,
+  },
+  flashSuccess: {
+    backgroundColor: Colors.successBg,
+    borderColor: Colors.successBorder,
+  },
+  flashError: {
+    backgroundColor: Colors.errorBg,
+    borderColor: Colors.errorBorder,
+  },
+  flashText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   mainWrap: { width: '100%', maxWidth: 1060, alignSelf: 'center', gap: 28 },
   webSplitRow: { flexDirection: 'row', alignItems: 'center', gap: 48 },
   heroCol: { paddingVertical: 8 },

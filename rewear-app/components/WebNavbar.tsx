@@ -1,5 +1,5 @@
 ﻿import { Ionicons } from '@expo/vector-icons';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
 import { useStore } from '../context/StoreContext';
 import { useResponsive } from '../hooks/useResponsive';
@@ -64,16 +64,30 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     }
 
     if (currentUser) {
-      await logoutUser();
-      showFlash?.('Berhasil keluar dari akun.');
-      if (rootNav?.reset) {
-        rootNav.reset({
-          index: 0,
-          routes: [{ name: 'Login' }],
-        });
-      } else {
-        rootNav?.navigate?.('Login');
+      const executeLogout = async () => {
+        showFlash?.('Anda telah keluar dari akun.');
+        await logoutUser();
+        if (rootNav?.reset) {
+          rootNav.reset({
+            index: 0,
+            routes: [{ name: 'Welcome' }],
+          });
+        } else {
+          rootNav?.navigate?.('Welcome');
+        }
+      };
+
+      if (Platform.OS === 'web') {
+        if (window.confirm('Yakin ingin keluar dari akun?')) {
+          await executeLogout();
+        }
+        return;
       }
+
+      Alert.alert('Konfirmasi Keluar', 'Yakin ingin keluar dari akun?', [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Keluar', style: 'destructive', onPress: executeLogout },
+      ]);
       return;
     }
 
