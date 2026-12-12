@@ -1,6 +1,15 @@
 ﻿import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
 import { useStore } from '../context/StoreContext';
 import { useResponsive } from '../hooks/useResponsive';
@@ -20,6 +29,205 @@ interface WebNavbarProps {
   activeRoute?: string;
 }
 
+interface MobileTabConfig {
+  key: string;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+  isCenterAction?: boolean;
+  badge?: number;
+}
+
+const AnimatedMobileTabItem: React.FC<{
+  tab: MobileTabConfig;
+  isActive: boolean;
+  onPress: () => void;
+}> = ({ tab, isActive, onPress }) => {
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const activeAnim = useRef(new Animated.Value(isActive ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.spring(activeAnim, {
+      toValue: isActive ? 1 : 0,
+      friction: 7,
+      tension: 140,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [isActive]);
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.9,
+      friction: 7,
+      tension: 180,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      friction: 6,
+      tension: 160,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  const iconLift = activeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -2],
+  });
+
+  const iconScale = activeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.1],
+  });
+
+  const indicatorScale = activeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.01, 1],
+  });
+
+  if (tab.isCenterAction) {
+    return (
+      <Pressable
+        style={styles.bottomNavItem}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+      >
+        <Animated.View
+          style={{
+            alignItems: 'center',
+            transform: [{ scale: pressScale }],
+          }}
+        >
+          <Animated.View
+            style={[
+              styles.centerUploadCircle,
+              isActive && styles.centerUploadCircleActive,
+              { transform: [{ scale: iconScale }] },
+            ]}
+          >
+            <Ionicons name={isActive ? 'checkmark' : 'add'} size={22} color={Colors.surface} />
+          </Animated.View>
+          <Text
+            style={[
+              styles.bottomNavLabel,
+              isActive && styles.bottomNavLabelActive,
+            ]}
+          >
+            {tab.label}
+          </Text>
+        </Animated.View>
+      </Pressable>
+    );
+  }
+
+  return (
+    <Pressable
+      style={styles.bottomNavItem}
+      onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+    >
+      <Animated.View
+        style={[
+          styles.bottomTabPill,
+          isActive && styles.bottomTabPillActive,
+          { transform: [{ scale: pressScale }] },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.bottomIconWrap,
+            { transform: [{ translateY: iconLift }, { scale: iconScale }] },
+          ]}
+        >
+          <Ionicons
+            name={isActive ? tab.activeIcon : tab.icon}
+            size={20}
+            color={isActive ? Colors.primary : Colors.inkMuted}
+          />
+          {typeof tab.badge === 'number' && tab.badge > 0 && (
+            <View style={styles.bottomTabBadge}>
+              <Text style={styles.bottomTabBadgeText}>{tab.badge}</Text>
+            </View>
+          )}
+        </Animated.View>
+
+        <Text
+          style={[
+            styles.bottomNavLabel,
+            isActive && styles.bottomNavLabelActive,
+          ]}
+          numberOfLines={1}
+        >
+          {tab.label}
+        </Text>
+
+        <Animated.View
+          style={[
+            styles.activeIndicatorBar,
+            {
+              opacity: activeAnim,
+              transform: [{ scaleX: indicatorScale }],
+            },
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+};
+
+const AnimatedDesktopTabItem: React.FC<{
+  label: string;
+  isActive: boolean;
+  onPress: () => void;
+}> = ({ label, isActive, onPress }) => {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const animateScale = (toValue: number) => {
+    Animated.timing(scale, {
+      toValue,
+      duration: 140,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => animateScale(0.95)}
+      onPressOut={() => animateScale(1)}
+      {...(Platform.OS === 'web'
+        ? {
+            onHoverIn: () => animateScale(1.03),
+            onHoverOut: () => animateScale(1),
+          }
+        : {})}
+    >
+      <Animated.View
+        style={[
+          styles.desktopMenuBtn,
+          isActive && styles.desktopMenuBtnActive,
+          { transform: [{ scale }] },
+        ]}
+      >
+        <Text
+          style={[
+            styles.desktopMenuText,
+            isActive && styles.desktopMenuTextActive,
+          ]}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+};
+
 export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavbarProps) {
   const {
     currentUser,
@@ -31,10 +239,26 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   } = useStore();
   const { isWide } = useResponsive();
   const [mounted, setMounted] = useState(false);
+  const [isFocused, setIsFocused] = useState<boolean>(() =>
+    navigation?.isFocused ? navigation.isFocused() : true
+  );
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!navigation?.addListener) return;
+    if (navigation?.isFocused) {
+      setIsFocused(navigation.isFocused());
+    }
+    const unsubFocus = navigation.addListener('focus', () => setIsFocused(true));
+    const unsubBlur = navigation.addListener('blur', () => setIsFocused(false));
+    return () => {
+      unsubFocus?.();
+      unsubBlur?.();
+    };
+  }, [navigation]);
 
   const rawHandle =
     (currentUser as any)?.username ||
@@ -78,38 +302,38 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     { key: 'Profile', label: userHandle },
   ];
 
-  const mobileBottomTabs = [
+  const mobileBottomTabs: MobileTabConfig[] = [
     {
       key: 'Home',
       label: 'Katalog',
-      icon: 'grid-outline' as const,
-      activeIcon: 'grid' as const,
+      icon: 'grid-outline',
+      activeIcon: 'grid',
     },
     {
       key: 'Explore',
       label: 'Cari',
-      icon: 'search-outline' as const,
-      activeIcon: 'search' as const,
+      icon: 'search-outline',
+      activeIcon: 'search',
     },
     {
       key: 'Sell',
       label: 'Unggah',
-      icon: 'add-circle-outline' as const,
-      activeIcon: 'add-circle' as const,
+      icon: 'add-circle-outline',
+      activeIcon: 'add-circle',
       isCenterAction: true,
     },
     {
       key: 'Orders',
       label: 'Pesanan',
-      icon: 'bag-outline' as const,
-      activeIcon: 'bag' as const,
+      icon: 'bag-outline',
+      activeIcon: 'bag',
       badge: orders.length,
     },
     {
       key: 'Profile',
       label: 'Profil',
-      icon: 'person-outline' as const,
-      activeIcon: 'person' as const,
+      icon: 'person-outline',
+      activeIcon: 'person',
     },
   ];
 
@@ -128,26 +352,14 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
           </TouchableOpacity>
 
           <View style={styles.desktopMenuRow}>
-            {desktopTabs.map((tab) => {
-              const isActive = activeRoute === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[styles.desktopMenuBtn, isActive && styles.desktopMenuBtnActive]}
-                  activeOpacity={0.8}
-                  onPress={() => navigateToTab(tab.key)}
-                >
-                  <Text
-                    style={[
-                      styles.desktopMenuText,
-                      isActive && styles.desktopMenuTextActive,
-                    ]}
-                  >
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            {desktopTabs.map((tab) => (
+              <AnimatedDesktopTabItem
+                key={tab.key}
+                label={tab.label}
+                isActive={activeRoute === tab.key}
+                onPress={() => navigateToTab(tab.key)}
+              />
+            ))}
           </View>
 
           <View style={styles.desktopActionsRow}>
@@ -197,81 +409,25 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     );
   }
 
-  // KOMPONEN BOTTOM NAVIGATION BAR UNTUK HP
-  const bottomBarElement = (
+  // KOMPONEN BOTTOM NAVIGATION BAR UNTUK HP (HANYA DIRENDER PADA LAYAR YANG SEDANG AKTIF)
+  const bottomBarElement = isFocused ? (
     <View
       style={[
         styles.bottomNavBar,
         Platform.OS === 'web' && ({ position: 'fixed', zIndex: 9999 } as any),
       ]}
     >
-      {mobileBottomTabs.map((tab) => {
-        const isActive = activeRoute === tab.key;
-
-        if (tab.isCenterAction) {
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              style={styles.bottomNavItem}
-              activeOpacity={0.85}
-              onPress={() => navigateToTab(tab.key)}
-            >
-              <View
-                style={[
-                  styles.centerUploadCircle,
-                  isActive && styles.centerUploadCircleActive,
-                ]}
-              >
-                <Ionicons name="add" size={22} color={Colors.surface} />
-              </View>
-              <Text
-                style={[
-                  styles.bottomNavLabel,
-                  isActive && styles.bottomNavLabelActive,
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        }
-
-        return (
-          <TouchableOpacity
-            key={tab.key}
-            style={styles.bottomNavItem}
-            activeOpacity={0.8}
-            onPress={() => navigateToTab(tab.key)}
-          >
-            <View style={styles.bottomIconWrap}>
-              <Ionicons
-                name={isActive ? tab.activeIcon : tab.icon}
-                size={20}
-                color={isActive ? Colors.primary : Colors.inkMuted}
-              />
-              {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <View style={styles.bottomTabBadge}>
-                  <Text style={styles.bottomTabBadgeText}>{tab.badge}</Text>
-                </View>
-              )}
-            </View>
-            <Text
-              style={[
-                styles.bottomNavLabel,
-                isActive && styles.bottomNavLabelActive,
-              ]}
-              numberOfLines={1}
-            >
-              {tab.label}
-            </Text>
-            {isActive && <View style={styles.activeIndicatorDot} />}
-          </TouchableOpacity>
-        );
-      })}
+      {mobileBottomTabs.map((tab) => (
+        <AnimatedMobileTabItem
+          key={tab.key}
+          tab={tab}
+          isActive={activeRoute === tab.key}
+          onPress={() => navigateToTab(tab.key)}
+        />
+      ))}
     </View>
-  );
+  ) : null;
 
-  // TAMPILAN HP: HEADER ATAS RAMPING + BOTTOM BAR PORTAL
   return (
     <>
       <View
@@ -321,9 +477,10 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
         </View>
       </View>
 
-      {Platform.OS === 'web' && mounted && createPortal && typeof document !== 'undefined'
-        ? createPortal(bottomBarElement, document.body)
-        : bottomBarElement}
+      {isFocused &&
+        (Platform.OS === 'web' && mounted && createPortal && typeof document !== 'undefined'
+          ? createPortal(bottomBarElement, document.body)
+          : bottomBarElement)}
     </>
   );
 }
@@ -535,8 +692,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 12,
+    paddingTop: 6,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
     paddingHorizontal: 6,
     shadowColor: '#2B0D12',
     shadowOffset: { width: 0, height: -4 },
@@ -548,22 +705,34 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+  },
+  bottomTabPill: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    gap: 2,
+    minWidth: 56,
+  },
+  bottomTabPillActive: {
+    backgroundColor: Colors.primarySoft,
   },
   bottomIconWrap: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 24,
+    height: 22,
   },
   centerUploadCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -12,
+    marginTop: -14,
+    marginBottom: 2,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
@@ -572,6 +741,8 @@ const styles = StyleSheet.create({
   },
   centerUploadCircleActive: {
     backgroundColor: '#3D0E16',
+    borderWidth: 2,
+    borderColor: Colors.primarySoft,
   },
   bottomNavLabel: {
     fontSize: 10.5,
@@ -582,12 +753,12 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: '700',
   },
-  activeIndicatorDot: {
-    width: 4,
-    height: 4,
+  activeIndicatorBar: {
+    width: 16,
+    height: 3,
     borderRadius: 2,
     backgroundColor: Colors.primary,
-    marginTop: 1,
+    marginTop: 2,
   },
   bottomTabBadge: {
     position: 'absolute',
