@@ -1,7 +1,7 @@
-﻿import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+﻿import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
@@ -208,7 +208,7 @@ export default function SellScreen({ navigation }: { navigation: any }) {
   return (
     <SmoothView style={styles.container}>
       <Container style={{ flex: 1, minHeight: 0, paddingTop: Platform.OS === 'web' ? 0 : StatusBarInset }}>
-        {isWide && <WebNavbar navigation={navigation} activeRoute="Sell" />}
+        && <WebNavbar navigation={navigation} activeRoute="Sell" />
 
         {flash && (
           <View

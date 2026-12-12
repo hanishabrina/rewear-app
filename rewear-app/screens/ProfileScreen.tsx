@@ -1,4 +1,5 @@
-﻿import React, { useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import {
   Alert,
   Image,
@@ -10,7 +11,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
@@ -69,7 +69,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
     <SmoothView style={styles.container}>
       <View style={styles.ambientOrb} pointerEvents="none" />
       <Container style={{ flex: 1, minHeight: 0, paddingTop: Platform.OS === 'web' ? 0 : StatusBarInset }}>
-        {isWide && <WebNavbar navigation={navigation} activeRoute="Profile" />}
+        <WebNavbar navigation={navigation} activeRoute="Profile" />
 
         <ScrollView
           style={Platform.OS === 'web' ? ({ flex: 1, minHeight: 0, overflowY: 'auto' } as any) : { flex: 1 }}

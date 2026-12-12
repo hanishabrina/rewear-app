@@ -1,4 +1,5 @@
-﻿import React, { useMemo, useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import { useMemo, useState } from 'react';
 import {
   Image,
   Platform,
@@ -9,7 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
 import { Colors, Fonts, StatusBarInset } from '../constants/theme';
@@ -462,7 +462,7 @@ export default function OrdersScreen({ navigation }: { navigation: any }) {
           paddingTop: Platform.OS === 'web' ? 0 : StatusBarInset,
         }}
       >
-        {isWide && <WebNavbar navigation={navigation} activeRoute="Orders" />}
+        <WebNavbar navigation={navigation} activeRoute="Orders" />
 
         <ScrollView
           style={
