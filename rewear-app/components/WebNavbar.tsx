@@ -56,7 +56,14 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     navigateToTab('Auth');
   };
 
-  const navTabs = [
+  const desktopTabs = [
+    { key: 'Home', label: 'Katalog' },
+    { key: 'Explore', label: 'Cari & Filter' },
+    { key: 'Sell', label: 'Unggah Pakaian' },
+    { key: 'Profile', label: userHandle },
+  ];
+
+  const mobileBottomTabs = [
     {
       key: 'Home',
       label: 'Katalog',
@@ -65,27 +72,33 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     },
     {
       key: 'Explore',
-      label: 'Cari & Filter',
+      label: 'Cari',
       icon: 'search-outline' as const,
       activeIcon: 'search' as const,
     },
     {
       key: 'Sell',
-      label: 'Unggah Pakaian',
-      mobileLabel: 'Unggah',
+      label: 'Unggah',
       icon: 'add-circle-outline' as const,
       activeIcon: 'add-circle' as const,
+      isCenterAction: true,
+    },
+    {
+      key: 'Orders',
+      label: 'Pesanan',
+      icon: 'bag-outline' as const,
+      activeIcon: 'bag' as const,
+      badge: orders.length,
     },
     {
       key: 'Profile',
-      label: userHandle,
-      mobileLabel: userHandle,
+      label: 'Profil',
       icon: 'person-outline' as const,
       activeIcon: 'person' as const,
     },
   ];
 
-  // TAMPILAN DESKTOP
+  // TAMPILAN DESKTOP (FLOATING TOP NAVBAR)
   if (isWide) {
     return (
       <View style={styles.desktopFloatingWrap}>
@@ -100,7 +113,7 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
           </TouchableOpacity>
 
           <View style={styles.desktopMenuRow}>
-            {navTabs.map((tab) => {
+            {desktopTabs.map((tab) => {
               const isActive = activeRoute === tab.key;
               return (
                 <TouchableOpacity
@@ -169,16 +182,16 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     );
   }
 
-  // TAMPILAN HP (PERMANEN DI SEMUA HALAMAN)
+  // TAMPILAN HP: HEADER ATAS RAMPING + BOTTOM NAVIGATION BAR PERMANEN
   return (
-    <View
-      style={[
-        styles.mobileWrapper,
-        { paddingTop: Platform.OS === 'web' ? 8 : StatusBarInset + 6 },
-      ]}
-    >
-      {/* Baris 1: Brand + Chat + Pesanan + Keluar */}
-      <View style={styles.mobileTopRow}>
+    <>
+      {/* Header Atas Ramping (Hanya Logo, Chat, dan Keluar/Masuk) */}
+      <View
+        style={[
+          styles.mobileTopBar,
+          { paddingTop: Platform.OS === 'web' ? 10 : StatusBarInset + 8 },
+        ]}
+      >
         <TouchableOpacity
           style={styles.mobileBrandWrap}
           activeOpacity={0.85}
@@ -188,14 +201,14 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
           <Text style={styles.mobileSubBrand}>Preloved</Text>
         </TouchableOpacity>
 
-        <View style={styles.mobileQuickActions}>
+        <View style={styles.mobileTopActions}>
           <TouchableOpacity
-            style={styles.mobileIconChip}
+            style={styles.mobileTopBtn}
             activeOpacity={0.8}
             onPress={openChatInbox}
           >
-            <Ionicons name="chatbubble-ellipses-outline" size={16} color={Colors.primary} />
-            <Text style={styles.mobileChipLabel}>Chat</Text>
+            <Ionicons name="chatbubble-ellipses-outline" size={17} color={Colors.primary} />
+            <Text style={styles.mobileTopBtnText}>Chat</Text>
             {unreadChatCount > 0 && (
               <View style={styles.mobileBadge}>
                 <Text style={styles.mobileBadgeText}>{unreadChatCount}</Text>
@@ -204,64 +217,89 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[
-              styles.mobileIconChip,
-              activeRoute === 'Orders' && styles.mobileIconChipActive,
-            ]}
-            activeOpacity={0.8}
-            onPress={() => navigateToTab('Orders')}
-          >
-            <Ionicons name="bag-outline" size={16} color={Colors.primary} />
-            <Text style={styles.mobileChipLabel}>({orders.length})</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.mobileLogoutChip}
+            style={styles.mobileAuthBtn}
             activeOpacity={0.8}
             onPress={handleAuthAction}
           >
             <Ionicons
               name={currentUser ? 'log-out-outline' : 'log-in-outline'}
-              size={15}
+              size={16}
               color={Colors.primary}
             />
-            <Text style={styles.mobileChipLabel}>
+            <Text style={styles.mobileTopBtnText}>
               {currentUser ? 'Keluar' : 'Masuk'}
             </Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Baris 2: Tab Perpindahan Permanen (Katalog, Cari & Filter, Unggah, @username) */}
-      <View style={styles.mobileTabBar}>
-        {navTabs.map((tab) => {
+      {/* Bottom Navigation Bar Permanen di Bawah Layar HP */}
+      <View style={styles.bottomNavBar}>
+        {mobileBottomTabs.map((tab) => {
           const isActive = activeRoute === tab.key;
+
+          if (tab.isCenterAction) {
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={styles.bottomNavItem}
+                activeOpacity={0.85}
+                onPress={() => navigateToTab(tab.key)}
+              >
+                <View
+                  style={[
+                    styles.centerUploadCircle,
+                    isActive && styles.centerUploadCircleActive,
+                  ]}
+                >
+                  <Ionicons name="add" size={22} color={Colors.surface} />
+                </View>
+                <Text
+                  style={[
+                    styles.bottomNavLabel,
+                    isActive && styles.bottomNavLabelActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          }
+
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[styles.mobileTabItem, isActive && styles.mobileTabItemActive]}
-              activeOpacity={0.82}
+              style={styles.bottomNavItem}
+              activeOpacity={0.8}
               onPress={() => navigateToTab(tab.key)}
             >
-              <Ionicons
-                name={isActive ? tab.activeIcon : tab.icon}
-                size={15}
-                color={isActive ? Colors.primary : Colors.inkMuted}
-              />
+              <View style={styles.bottomIconWrap}>
+                <Ionicons
+                  name={isActive ? tab.activeIcon : tab.icon}
+                  size={20}
+                  color={isActive ? Colors.primary : Colors.inkMuted}
+                />
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <View style={styles.bottomTabBadge}>
+                    <Text style={styles.bottomTabBadgeText}>{tab.badge}</Text>
+                  </View>
+                )}
+              </View>
               <Text
                 style={[
-                  styles.mobileTabText,
-                  isActive && styles.mobileTabTextActive,
+                  styles.bottomNavLabel,
+                  isActive && styles.bottomNavLabelActive,
                 ]}
                 numberOfLines={1}
               >
-                {tab.mobileLabel || tab.label}
+                {tab.label}
               </Text>
+              {isActive && <View style={styles.activeIndicatorDot} />}
             </TouchableOpacity>
           );
         })}
       </View>
-    </View>
+    </>
   );
 }
 
@@ -383,80 +421,153 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
 
-  // Mobile Permanent Navbar Styles
-  mobileWrapper: {
+  // Mobile Slim Top Header
+  mobileTopBar: {
     width: '100%',
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.hairline,
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    zIndex: 50,
-    shadowColor: '#2B0D12',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  mobileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    backgroundColor: Colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairline,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    zIndex: 40,
   },
   mobileBrandWrap: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 5,
+    gap: 6,
   },
   mobileBrand: {
     fontFamily: Fonts.serif,
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: '700',
     color: Colors.primary,
   },
   mobileSubBrand: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: Colors.inkMuted,
     fontWeight: '600',
   },
-  mobileQuickActions: {
+  mobileTopActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  mobileIconChip: {
+  mobileTopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 9,
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
     backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.hairline,
   },
-  mobileIconChipActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primary,
-  },
-  mobileLogoutChip: {
+  mobileAuthBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 9,
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
     backgroundColor: Colors.primarySoft,
     borderWidth: 1,
     borderColor: 'rgba(89, 22, 34, 0.18)',
   },
-  mobileChipLabel: {
-    fontSize: 11.5,
+  mobileTopBtnText: {
+    fontSize: 12,
     fontWeight: '700',
     color: Colors.primary,
   },
   mobileBadge: {
+    backgroundColor: Colors.primary,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  mobileBadgeText: {
+    color: Colors.surface,
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+
+  // Mobile Permanent Bottom Navigation Bar
+  bottomNavBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 99,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
+    paddingHorizontal: 6,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 14,
+  },
+  bottomNavItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  bottomIconWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 24,
+  },
+  centerUploadCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -12,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  centerUploadCircleActive: {
+    backgroundColor: '#3D0E16',
+  },
+  bottomNavLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: Colors.inkMuted,
+  },
+  bottomNavLabelActive: {
+    color: Colors.primary,
+    fontWeight: '700',
+  },
+  activeIndicatorDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
+    marginTop: 1,
+  },
+  bottomTabBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -10,
     backgroundColor: Colors.primary,
     minWidth: 15,
     height: 15,
@@ -465,48 +576,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  mobileBadgeText: {
+  bottomTabBadgeText: {
     color: Colors.surface,
     fontSize: 9,
-    fontWeight: '700',
-  },
-  mobileTabBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.background,
-    padding: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
-  },
-  mobileTabItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 7,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-  },
-  mobileTabItemActive: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(89, 22, 34, 0.18)',
-    shadowColor: '#2B0D12',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  mobileTabText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.inkMuted,
-  },
-  mobileTabTextActive: {
-    color: Colors.primary,
     fontWeight: '700',
   },
 });
