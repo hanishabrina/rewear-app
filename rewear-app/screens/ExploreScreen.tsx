@@ -1,4 +1,5 @@
-﻿import React, { useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import {
   FlatList,
   Image,
@@ -10,7 +11,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import GlassView from '../components/GlassView';
 import SmoothView from '../components/SmoothView';
 import WebNavbar from '../components/WebNavbar';
@@ -29,6 +29,14 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
   const [mode, setMode] = useState<'Semua' | 'Jual' | 'Tukar' | 'Donasi'>('Semua');
   const [sizeFilter, setSizeFilter] = useState<'Semua' | 'S' | 'M' | 'L' | 'XL' | 'All Size'>('Semua');
   const [sortBy, setSortBy] = useState<'default' | 'priceAsc' | 'priceDesc'>('default');
+
+  const handleBackToCatalog = () => {
+    if (navigation?.canGoBack?.()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('Home');
+    }
+  };
 
   const filtered = products
     .filter((p) => {
@@ -59,7 +67,7 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
   const renderCard = ({ item }: { item: Product }) => {
     const isSaved = savedIds.includes(item.id);
     return (
-      <View style={[styles.card, { width: cardWidthPercent }]}>
+      <View style={[styles.card, { width: cardWidthPercent as any }]}>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => navigation.navigate('Home', { screen: 'Detail', params: { product: item } })}
@@ -118,7 +126,31 @@ export default function ExploreScreen({ navigation }: { navigation: any }) {
 
   const renderFilterControls = () => (
     <View style={[styles.topInner, isWide && { maxWidth: 1200, alignSelf: 'center' }]}>
-      {!isWide && <Text style={styles.mobileHeading}>Cari & Filter</Text>}
+      {!isWide && (
+        <View style={styles.mobileNavHeader}>
+          <TouchableOpacity
+            style={styles.mobileBackBtn}
+            activeOpacity={0.8}
+            onPress={handleBackToCatalog}
+          >
+            <Ionicons name="arrow-back" size={17} color={Colors.primary} />
+            <Text style={styles.mobileBackBtnText}>Kembali</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.mobileHeading} numberOfLines={1}>
+            Cari & Filter
+          </Text>
+
+          <TouchableOpacity
+            style={styles.mobileCatalogBtn}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('Home')}
+          >
+            <Ionicons name="grid-outline" size={14} color={Colors.primary} />
+            <Text style={styles.mobileCatalogBtnText}>Katalog</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <View style={styles.searchBox}>
         <Ionicons name="search-outline" size={18} color={Colors.inkMuted} />
@@ -260,7 +292,51 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   topInner: { width: '100%' },
-  mobileHeading: { fontFamily: Fonts.serif, fontSize: 22, fontWeight: '700', color: Colors.primary, marginBottom: 10 },
+  mobileNavHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 12,
+  },
+  mobileBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  mobileBackBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  mobileHeading: {
+    fontFamily: Fonts.serif,
+    fontSize: 17,
+    fontWeight: '700',
+    color: Colors.primary,
+    textAlign: 'center',
+    flex: 1,
+  },
+  mobileCatalogBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  mobileCatalogBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
