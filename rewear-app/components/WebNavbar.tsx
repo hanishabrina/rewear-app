@@ -18,6 +18,7 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     unreadChatCount,
     openChatInbox,
     startEditing,
+    showFlash,
   } = useStore();
   const { isWide } = useResponsive();
 
@@ -34,14 +35,22 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     const state = navigation?.getState?.();
     const routeNames: string[] = state?.routeNames || [];
     if (routeNames.includes(routeName)) {
-      navigation.navigate(routeName);
+      if (routeName === 'Home') {
+        navigation.navigate('Home', { screen: 'HomeList' });
+      } else {
+        navigation.navigate(routeName);
+      }
       return;
     }
 
     const parentNav = navigation?.getParent?.();
     const parentRoutes: string[] = parentNav?.getState?.()?.routeNames || [];
     if (parentRoutes.includes(routeName)) {
-      parentNav.navigate(routeName);
+      if (routeName === 'Home') {
+        parentNav.navigate('Home', { screen: 'HomeList' });
+      } else {
+        parentNav.navigate(routeName);
+      }
       return;
     }
 
@@ -51,21 +60,8 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
   const handleAuthAction = async () => {
     if (currentUser) {
       await logoutUser();
-
-      // Arahkan langsung ke layar 'Login' pada RootStack tanpa perlu reload browser
-      let rootNav = navigation;
-      while (rootNav?.getParent?.()) {
-        rootNav = rootNav.getParent();
-      }
-
-      if (rootNav?.reset) {
-        rootNav.reset({
-          index: 0,
-          routes: [{ name: 'Login' }],
-        });
-      } else {
-        rootNav?.navigate?.('Login');
-      }
+      showFlash?.('Berhasil keluar dari akun.');
+      navigateToTab('Home');
       return;
     }
 
@@ -83,7 +79,6 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     { key: 'Profile', label: userHandle },
   ];
 
-  // TAMPILAN DESKTOP (FLOATING TOP NAVBAR)
   if (isWide) {
     return (
       <View style={styles.desktopFloatingWrap}>
@@ -167,7 +162,6 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
     );
   }
 
-  // TAMPILAN HP: HEADER ATAS RAMPING SAJA (BOTTOM BAR DITANGANI LANGSUNG OLEH MobileTabBar)
   return (
     <View
       style={[
@@ -219,7 +213,6 @@ export default function WebNavbar({ navigation, activeRoute = 'Home' }: WebNavba
 }
 
 const styles = StyleSheet.create({
-  // Desktop Styles
   desktopFloatingWrap: {
     position: 'absolute',
     top: 14,
@@ -335,8 +328,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.primary,
   },
-
-  // Mobile Slim Top Header
   mobileTopBar: {
     width: '100%',
     flexDirection: 'row',

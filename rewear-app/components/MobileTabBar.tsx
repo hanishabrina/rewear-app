@@ -8,7 +8,7 @@ import GlassView from './GlassView';
 export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
   const { orders, startEditing } = useStore();
 
-  // Otomatis sembunyikan dock saat membuka Detail Produk agar tombol Beli/Tukar/Donasi bisa diklik
+  // Sembunyikan bilah bawah saat membuka Detail Produk agar tombol Beli/Tukar/Donasi bisa diklik
   const currentTabRoute = state.routes[state.index];
   const nestedState = currentTabRoute?.state as any;
   const nestedRouteName = nestedState?.routes?.[nestedState.index ?? 0]?.name;
@@ -37,8 +37,23 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
   ];
 
   return (
-    <View style={styles.floatingAnchor} pointerEvents="box-none">
-      <GlassView variant="white" intensity={80} style={styles.dock}>
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.floatingAnchor,
+        Platform.OS === 'web' &&
+          ({
+            position: 'fixed',
+            left: 12,
+            right: 12,
+            bottom: 12,
+            zIndex: 9999,
+            touchAction: 'manipulation',
+            userSelect: 'none',
+          } as any),
+      ]}
+    >
+      <GlassView variant="white" intensity={85} style={styles.dock}>
         {state.routes.map((route, index) => {
           const isFocused = state.index === index;
           const meta = items.find((i) => i.name === route.name);
@@ -69,7 +84,12 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
               style={({ pressed }) => [
                 styles.tabItem,
                 isFocused && styles.tabItemActive,
-                Platform.OS === 'web' && ({ cursor: 'pointer', touchAction: 'manipulation', transition: 'all 0.15s ease' } as any),
+                Platform.OS === 'web' &&
+                  ({
+                    cursor: 'pointer',
+                    touchAction: 'manipulation',
+                    transition: 'background-color 0.15s ease, transform 0.12s ease',
+                  } as any),
                 pressed && { opacity: 0.78, transform: [{ scale: 0.93 }] },
               ]}
               onPress={onPress}
@@ -86,7 +106,10 @@ export default function MobileTabBar({ state, navigation }: BottomTabBarProps) {
                   </View>
                 )}
               </View>
-              <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]} numberOfLines={1}>
+              <Text
+                style={[styles.tabLabel, isFocused && styles.tabLabelActive]}
+                numberOfLines={1}
+              >
                 {meta.label}
               </Text>
               {isFocused && <View style={styles.activeBar} />}
@@ -104,7 +127,7 @@ const styles = StyleSheet.create({
     left: 14,
     right: 14,
     bottom: Platform.OS === 'ios' ? 20 : 14,
-    zIndex: 40,
+    zIndex: 9999,
   },
   dock: {
     flexDirection: 'row',
@@ -112,6 +135,13 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 6,
     gap: 4,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    shadowColor: '#2B0D12',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 10,
   },
   tabItem: {
     flex: 1,
